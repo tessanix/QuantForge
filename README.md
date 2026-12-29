@@ -1,4 +1,4 @@
-# TradingBot
+# QuantForge
 
 Application console de recherche ORB en .NET 10 et C# 14. Aucun accès courtier ni ordre réel. Backtest multi-séances disponible sur historique synthétique.
 
@@ -9,10 +9,10 @@ Application console de recherche ORB en .NET 10 et C# 14. Aucun accès courtier 
 Depuis la racine du dépôt avec le SDK 10 de préférence (global.json autorise un SDK supérieur en repli, runtime 10 requis), exécuter
 
 ```powershell
-dotnet build TradingBot.slnx
-dotnet test TradingBot.slnx
-dotnet run --project src/TradingBot.Console -- validate configs/orb-v1.json
-dotnet run --project src/TradingBot.Console -- size configs/orb-v1.json configs/sizing-example.json
+dotnet build QuantForge.slnx
+dotnet test QuantForge.slnx
+dotnet run --project src/QuantForge.Console -- validate configs/orb-v1.json
+dotnet run --project src/QuantForge.Console -- size configs/orb-v1.json configs/sizing-example.json
 ```
 
 Le code retour vaut 0 en cas de succès, 1 pour un fichier invalide ou inaccessible et 2 pour une commande incorrecte. Les paramètres JSON couvrent une partie du [protocole ORB](docs/comparaison-orb.md).
@@ -35,7 +35,7 @@ La sonde tests/LeanProbe cible également net10.0 et reste hors solution. Elle t
 Depuis la racine du dépôt en PowerShell
 
 ```powershell
-dotnet run --project src/TradingBot.Console -- simulate configs/orb-v1.json configs/session-demo.json
+dotnet run --project src/QuantForge.Console -- simulate configs/orb-v1.json configs/session-demo.json
 ```
 
 Le JSON renvoyé contient les événements UTC, les transactions closes et le rapprochement du compte en USD. Le scénario du 10 mars 2026 utilise 2 200 USD, équivalent fictif de 2 000 EUR au taux de 1,10. Résultat de contrôle : deux opérations, +5,70 USD net et risque final nul. Aucun rendement ne peut en être déduit.
@@ -47,13 +47,13 @@ Ce rejeu local sur événements synthétiques suppose une exécution intégrale 
 ## Backtest synthétique multi-séances
 
 ```powershell
-dotnet run --project src/TradingBot.Console -- backtest configs/orb-v1.json configs/backtest-demo.json configs/history-demo.csv
+dotnet run --project src/QuantForge.Console -- backtest configs/orb-v1.json configs/backtest-demo.json configs/history-demo.csv
 ```
 
 [Format et limites](docs/historique-synthetique.md). Cette commande écrit le rapport JSON sur la sortie standard. Le dossier results est ignoré par Git. Utiliser une redirection pour conserver un nouveau rapport.
 ## Architecture de la vague 4
 
-- TradingBot.Core porte les règles, les indicateurs et les contrôles de risque.
-- TradingBot.Infrastructure traduit le CSV de démonstration et fournit ses horaires.
-- TradingBot.Backtesting orchestre les séances, le courtier simulé et les rapports.
-- TradingBot.Console relie les composants. La [sonde LEAN](docs/lean-proof.md) reste indépendante.
+- QuantForge.Core porte les règles, les indicateurs et les contrôles de risque.
+- QuantForge.Infrastructure traduit le CSV de démonstration et fournit ses horaires.
+- QuantForge.Backtesting orchestre les séances, le courtier simulé et les rapports.
+- QuantForge.Console relie les composants. La [sonde LEAN](docs/lean-proof.md) reste indépendante.

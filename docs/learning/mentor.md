@@ -1,4 +1,4 @@
-# Mentorat technique · TradingBot
+# Mentorat technique · QuantForge
 
 Pour reprendre le suivi, lire [la progression](progression.md), [la feuille de route](roadmap.md) et [les décisions du projet](../pilotage.md). Vérifier l’état du code avant une revue. Le coordinateur pilote le développement. Le mentor répond aux questions annexes et aide le développeur à comprendre, tester et défendre ses choix.
 

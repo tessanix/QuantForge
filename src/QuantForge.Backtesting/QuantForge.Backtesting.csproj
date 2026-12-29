@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../QuantForge.Core/QuantForge.Core.csproj" />
+  </ItemGroup>
+</Project>

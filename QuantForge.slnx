@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/QuantForge.Core/QuantForge.Core.csproj" />
+  <Project Path="src/QuantForge.Console/QuantForge.Console.csproj" />
+  <Project Path="tests/QuantForge.Tests/QuantForge.Tests.csproj" />
+  <Project Path="src/QuantForge.Backtesting/QuantForge.Backtesting.csproj" />
+  <Project Path="src/QuantForge.Infrastructure/QuantForge.Infrastructure.csproj" />
+</Solution>

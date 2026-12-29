@@ -1,7 +1,0 @@
-<Solution>
-  <Project Path="src/TradingBot.Core/TradingBot.Core.csproj" />
-  <Project Path="src/TradingBot.Console/TradingBot.Console.csproj" />
-  <Project Path="tests/TradingBot.Tests/TradingBot.Tests.csproj" />
-  <Project Path="src/TradingBot.Backtesting/TradingBot.Backtesting.csproj" />
-  <Project Path="src/TradingBot.Infrastructure/TradingBot.Infrastructure.csproj" />
-</Solution>

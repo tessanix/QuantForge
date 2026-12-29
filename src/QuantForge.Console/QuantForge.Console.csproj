@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../QuantForge.Core/QuantForge.Core.csproj" />
+    <ProjectReference Include="../QuantForge.Backtesting/QuantForge.Backtesting.csproj" />
+    <ProjectReference Include="../QuantForge.Infrastructure/QuantForge.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
