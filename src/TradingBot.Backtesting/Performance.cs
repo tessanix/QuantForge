@@ -1,4 +1,6 @@
-namespace TradingBot.Core;
+using TradingBot.Core;
+
+namespace TradingBot.Backtesting;
 
 /// <summary>Ratios en fractions. Résultats par opération après frais, drawdown aux clôtures.</summary>
 public sealed record Performance(

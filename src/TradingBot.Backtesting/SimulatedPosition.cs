@@ -1,4 +1,6 @@
-namespace TradingBot.Core;
+using TradingBot.Core;
+
+namespace TradingBot.Backtesting;
 
 public interface IExitPolicy
 {
@@ -27,4 +29,9 @@ internal sealed class SimulatedPosition(decimal entryUsd, SizingResult size, Dat
         Mfe = Math.Max(Mfe, excursion);
         Mae = Math.Min(Mae, excursion);
     }
+
+    public ClosedTrade Close(string symbol, string reason, DateTimeOffset time) =>
+        new(symbol, Size.Shares, Entry, Mark, Size.StopUsd, Size.CostsUsd,
+            (Mark - Entry) * Size.Shares - Size.CostsUsd, reason,
+            Mfe, Mae, (time - Opened).TotalMinutes);
 }

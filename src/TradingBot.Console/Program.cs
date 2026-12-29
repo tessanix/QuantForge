@@ -1,3 +1,5 @@
+using TradingBot.Backtesting;
+using TradingBot.Infrastructure;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TradingBot.Core;
@@ -23,7 +25,7 @@ try
     switch (args[0])
     {
         case "backtest":
-            var run = Backtest.Run(settings, Load<BacktestOptions>(args[2]), HistoryRow.Parse(File.ReadLines(args[3])));
+            var run = BacktestEngine.Run(settings, Load<BacktestOptions>(args[2]), DemoCsv.Parse(File.ReadLines(args[3])), DemoCsv.Schedule);
             Console.WriteLine(JsonSerializer.Serialize(run, options));
             return 0;
 
@@ -41,7 +43,6 @@ try
     settings.Validate();
     Console.WriteLine($"Configuration ORB valide ({settings.OpeningMinutes} min, {settings.MaxCandidates} candidats maximum).");
     return 0;
-
 
     T Load<T>(string path) where T : class
     {

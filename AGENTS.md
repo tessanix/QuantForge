@@ -20,3 +20,6 @@ Le coordinateur fixe les contrats, attribue des fichiers distincts et vérifie l
 - Pour chaque changement financier, documenter unités, hypothèses de coûts et motifs de refus. Tester les frontières. Ne jamais exploiter une information avant réception.
 - Ne connecter aucun compte réel pour ces travaux de simulation. Une stratégie émet des signaux. Le moteur de risque peut refuser une entrée. Les sorties de protection restent possibles en cas de suspension.
 - Le coordinateur actualise le suivi après intégration. Distinguer proposition, test synthétique, résultat historique et validation prospective.
+
+## Lisibilité
+Conserver une orchestration explicite. Nommer les objets selon leur usage métier. Introduire une interface pour une variante concrète ou une frontière externe. Documenter les hypothèses financières. Le format CSV reste dans Infrastructure et LEAN hors de la solution principale.

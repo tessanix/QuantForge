@@ -2,16 +2,18 @@ using TradingBot.Core.Market;
 
 namespace TradingBot.Core;
 
+public sealed record OpeningStatistics(decimal MeanOpeningVolume, decimal MeanDailyVolume, decimal AtrUsd);
+
 public sealed record EntrySignal(string Symbol, decimal TriggerUsd, decimal RelativeVolume);
 
 public interface IOpeningStrategy
 {
-    EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningSample history, DateTimeOffset now);
+    EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now);
 }
 
 public sealed class OrbStrategy : IOpeningStrategy
 {
-    public EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningSample history, DateTimeOffset now)
+    public EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now)
     {
         if (!candle.IsAvailableAt(now) || candle.Open <= 5 || candle.Close <= candle.Open ||
             history.AtrUsd <= 0.50m || history.MeanDailyVolume < 1_000_000 ||
@@ -22,5 +24,3 @@ public sealed class OrbStrategy : IOpeningStrategy
             : new EntrySignal(candle.Instrument.Symbol, candle.High + candle.Instrument.TickSize, ratio);
     }
 }
-
-

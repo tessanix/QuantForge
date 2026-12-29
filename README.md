@@ -51,3 +51,9 @@ dotnet run --project src/TradingBot.Console -- backtest configs/orb-v1.json conf
 ```
 
 [Format et limites](docs/historique-synthetique.md). Cette commande écrit le rapport JSON sur la sortie standard. Le dossier results est ignoré par Git. Utiliser une redirection pour conserver un nouveau rapport.
+## Architecture de la vague 4
+
+- TradingBot.Core porte les règles, les indicateurs et les contrôles de risque.
+- TradingBot.Infrastructure traduit le CSV de démonstration et fournit ses horaires.
+- TradingBot.Backtesting orchestre les séances, le courtier simulé et les rapports.
+- TradingBot.Console relie les composants. La [sonde LEAN](docs/lean-proof.md) reste indépendante.

@@ -29,3 +29,5 @@ Premier scénario de recherche : actions ordinaires américaines, achat seul, sa
 5. Le passage au réel fera l'objet d'une décision distincte. Prévoir la possibilité de rester entièrement en liquidités.
 
 Consulter le [suivi des travaux](sprint-01.md) avant de reprendre une tâche.
+## ADR-011 · Option C
+Le moteur spécialisé reste propriétaire. LEAN intervient comme contrôle indépendant hors solution. La décision sur le courtier réel reste ouverte. Conserver une seule autorité sur les réservations et le solde de chaque simulation.

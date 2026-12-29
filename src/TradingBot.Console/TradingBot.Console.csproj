@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TradingBot.Core/TradingBot.Core.csproj" />
+    <ProjectReference Include="../TradingBot.Backtesting/TradingBot.Backtesting.csproj" />
+    <ProjectReference Include="../TradingBot.Infrastructure/TradingBot.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
