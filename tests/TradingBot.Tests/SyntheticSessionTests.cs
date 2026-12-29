@@ -5,12 +5,12 @@ namespace TradingBot.Tests;
 
 public sealed class SyntheticSessionTests
 {
-    private static readonly OrbSettings Settings = new(5, 14, 1, 3, 0.1m, 500, 5, 10);
+    private static readonly OpeningRangeBreakoutSettings Settings = new(5, 14, 1, 3, 0.1m, 500, 5, 10);
 
-    private static readonly OpeningSample Stock = new("XYZ", 0.01m, 98, 99.99m, 97, 99,
+    private static readonly SyntheticOpeningData Stock = new("XYZ", 0.01m, 98, 99.99m, 97, 99,
         1000, 1000, 1_000_000, 3, 0);
 
-    private static SyntheticDay Day(params QuoteSample[] quotes)
+    private static SyntheticDay Day(params SyntheticPriceEvent[] quotes)
     {
         return new SyntheticDay(new DateOnly(2026, 1, 2), new TimeOnly(16, 0), 5, 14, 2000, 1.1m, 0.7m, 4,
             [Stock], quotes);
@@ -19,9 +19,9 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void GapThroughStopUsesObservedPriceAndDoesNotReenter()
     {
-        var report = SyntheticSession.Run(Settings, Day(new QuoteSample(300, "XYZ", 99.99m),
-            new QuoteSample(301, "XYZ", 100), new QuoteSample(302, "XYZ", 99.71m), new QuoteSample(303, "XYZ", 99.50m),
-            new QuoteSample(304, "XYZ", 101)));
+        var report = SyntheticSession.Run(Settings, Day(new SyntheticPriceEvent(300, "XYZ", 99.99m),
+            new SyntheticPriceEvent(301, "XYZ", 100), new SyntheticPriceEvent(302, "XYZ", 99.71m), new SyntheticPriceEvent(303, "XYZ", 99.50m),
+            new SyntheticPriceEvent(304, "XYZ", 101)));
         var trade = Assert.Single(report.Trades);
         Assert.Equal("Stop", trade.Reason);
         Assert.Equal(100m, trade.EntryUsd);
@@ -36,7 +36,7 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void DelayedBarExcludedEvenWhenQuoteArrivesLater()
     {
-        var day = Day(new QuoteSample(310, "XYZ", 100)) with { Openings = [Stock with { DelaySeconds = 1 }] };
+        var day = Day(new SyntheticPriceEvent(310, "XYZ", 100)) with { Openings = [Stock with { DelaySeconds = 1 }] };
         var report = SyntheticSession.Run(Settings, day);
         Assert.Contains(report.Events, e => e.Kind == "Late");
         Assert.Empty(report.Trades);
@@ -45,7 +45,7 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void EntryWindowExcludesTenThirty()
     {
-        var report = SyntheticSession.Run(Settings, Day(new QuoteSample(3600, "XYZ", 100)));
+        var report = SyntheticSession.Run(Settings, Day(new SyntheticPriceEvent(3600, "XYZ", 100)));
         Assert.Contains(report.Events, e => e.Kind == "Expired");
         Assert.Empty(report.Trades);
     }
@@ -53,8 +53,8 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void ShortSessionLiquidatesFiveMinutesBeforeClose()
     {
-        var day = Day(new QuoteSample(3599, "XYZ", 100), new QuoteSample(12299, "XYZ", 101),
-                new QuoteSample(12300, "XYZ", 102))
+        var day = Day(new SyntheticPriceEvent(3599, "XYZ", 100), new SyntheticPriceEvent(12299, "XYZ", 101),
+                new SyntheticPriceEvent(12300, "XYZ", 102))
             with
             {
                 Date = new DateOnly(2026, 11, 27), CloseNewYork = new TimeOnly(13, 0)
@@ -70,7 +70,7 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void MissingLiquidationQuoteFailsInsteadOfInventingFill()
     {
-        var day = Day(new QuoteSample(301, "XYZ", 100), new QuoteSample(23099, "XYZ", 101));
+        var day = Day(new SyntheticPriceEvent(301, "XYZ", 100), new SyntheticPriceEvent(23099, "XYZ", 101));
         var error = Assert.Throws<ArgumentException>(() => SyntheticSession.Run(Settings, day));
         Assert.Contains("XYZ", error.Message);
     }
@@ -80,7 +80,7 @@ public sealed class SyntheticSessionTests
     [InlineData(23400)]
     public void InvalidQuoteTimeRejected(int seconds)
     {
-        var day = Day(new QuoteSample(seconds, "XYZ", 99));
+        var day = Day(new SyntheticPriceEvent(seconds, "XYZ", 99));
         Assert.Throws<ArgumentException>(() => SyntheticSession.Run(Settings, day));
     }
 
@@ -103,7 +103,7 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void HourRangeCanEnterAfter1030()
     {
-        var day = Day(new QuoteSample(3601, "XYZ", 100), new QuoteSample(23100, "XYZ", 101)) with { RangeMinutes = 60 };
+        var day = Day(new SyntheticPriceEvent(3601, "XYZ", 100), new SyntheticPriceEvent(23100, "XYZ", 101)) with { RangeMinutes = 60 };
         var report = SyntheticSession.Run(Settings with { OpeningMinutes = 60 }, day);
         Assert.Equal(4.10m, Assert.Single(report.Trades).NetUsd);
     }

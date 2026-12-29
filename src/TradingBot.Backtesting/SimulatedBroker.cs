@@ -2,8 +2,8 @@ using TradingBot.Core;
 
 namespace TradingBot.Backtesting;
 
-internal sealed class SimulatedBroker(OrbSettings settings, SyntheticDay day, SessionClock clock,
-    LossGuard? guard, IExitPolicy exits, DateTimeOffset expiry, DateTimeOffset flatten)
+internal sealed class SimulatedBroker(OpeningRangeBreakoutSettings settings, SyntheticDay day, SessionClock clock,
+    LossLimitMonitor? guard, IExitPolicy exits, DateTimeOffset expiry, DateTimeOffset flatten)
 {
     private readonly RiskBook book = new(settings, day.CashUsd, day.UsdPerEur);
     private readonly List<SessionEvent> events = [new(clock.OpenUtc, "", "Open")];
@@ -42,13 +42,13 @@ internal sealed class SimulatedBroker(OrbSettings settings, SyntheticDay day, Se
     }
 
     // Les événements de même date sont traités dans l'ordre explicite du scénario.
-    public IEnumerable<QuoteSample> Replay()
+    public IEnumerable<SyntheticPriceEvent> Replay()
     {
         if (guard is null) return day.Quotes;
         return Batches();
     }
 
-    private IEnumerable<QuoteSample> Batches()
+    private IEnumerable<SyntheticPriceEvent> Batches()
     {
         // Le CSV multi-séances fournit un instantané par heure et par titre.
         foreach (var batch in day.Quotes.GroupBy(q => q.SecondsFromOpen))
@@ -62,7 +62,7 @@ internal sealed class SimulatedBroker(OrbSettings settings, SyntheticDay day, Se
         }
     }
 
-    public void Process(QuoteSample quote, OpeningSample sample)
+    public void Process(SyntheticPriceEvent quote, SyntheticOpeningData sample)
     {
         var symbol = quote.Symbol;
         var price = quote.PriceUsd;
@@ -84,7 +84,7 @@ internal sealed class SimulatedBroker(OrbSettings settings, SyntheticDay day, Se
         }
     }
 
-    private void Fill(string symbol, decimal price, OpeningSample sample)
+    private void Fill(string symbol, decimal price, SyntheticOpeningData sample)
     {
         var time = clock.NowUtc;
         events.Add(new SessionEvent(time, symbol, "Breakout", price));

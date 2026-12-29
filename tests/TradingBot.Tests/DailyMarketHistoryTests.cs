@@ -10,7 +10,7 @@ public sealed class DailyHistoryTests
     [Fact]
     public void SeedsThenSmoothsTrueRangeAndRollsVolumes()
     {
-        var h = new DailyHistory(2);
+        var h = new DailyMarketHistory(2);
         h.Add(First, 12, 10, 11, 100, 10);
         Assert.False(h.IsReady);
         Assert.Throws<InvalidOperationException>(() => h.AtrUsd);
@@ -29,8 +29,8 @@ public sealed class DailyHistoryTests
     [Fact]
     public void RejectsInvalidObservationsWithoutChangingState()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new DailyHistory(0));
-        var h = new DailyHistory(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DailyMarketHistory(0));
+        var h = new DailyMarketHistory(1);
         h.Add(First, 10, 10, 10, 0, 0);
         var next = First.AddDays(3);
         Assert.Throws<ArgumentException>(() => h.Add(First, 11, 10, 10, 1, 1));
@@ -47,7 +47,7 @@ public sealed class DailyHistoryTests
     [Fact]
     public void WindowSumCanExceedLongRange()
     {
-        var h = new DailyHistory(2);
+        var h = new DailyMarketHistory(2);
         h.Add(First, 10, 9, 9, long.MaxValue, long.MaxValue);
         h.Add(First.AddDays(3), 10, 9, 9, long.MaxValue, long.MaxValue);
         Assert.Equal((decimal)long.MaxValue, h.MeanDailyVolume);

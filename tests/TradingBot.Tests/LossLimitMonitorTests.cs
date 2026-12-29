@@ -6,7 +6,7 @@ namespace TradingBot.Tests;
 public class LossGuardTests
 {
     private static readonly DateOnly Monday = new(2025, 12, 29);
-    private readonly LossGuard guard = new(2000m, 1.1m, 20m, 40m, 0.05m);
+    private readonly LossLimitMonitor guard = new(2000m, 1.1m, 20m, 40m, 0.05m);
 
     [Fact]
     public void DailyLockSurvivesRecoveryAndDuplicateSessionUntilNextDay()
@@ -50,7 +50,7 @@ public class LossGuardTests
         Assert.Throws<InvalidOperationException>(() => guard.Observe(2000));
         guard.BeginDay(Monday, 2000);
         Assert.Throws<ArgumentException>(() => guard.BeginDay(Monday.AddDays(-1), 2000));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new LossGuard(2000, 1, 20, 40, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new LossGuard(2000, 0, 20, 40, 0.05m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LossLimitMonitor(2000, 1, 20, 40, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LossLimitMonitor(2000, 0, 20, 40, 0.05m));
     }
 }

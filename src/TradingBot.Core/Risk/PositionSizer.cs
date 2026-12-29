@@ -20,7 +20,7 @@ public sealed record SizingResult(
 public static class PositionSizer
 {
     // Both cash and risk must already reflect outstanding orders.
-    public static SizingResult Calculate(OrbSettings settings, SizingInput input)
+    public static SizingResult Calculate(OpeningRangeBreakoutSettings settings, SizingInput input)
     {
         settings.Validate();
         if (input.TickSizeUsd <= 0 || input.EntryUsd <= 0 || input.DailyAtrUsd <= 0 || input.UsdPerEur <= 0 ||

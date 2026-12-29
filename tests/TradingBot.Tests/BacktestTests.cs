@@ -7,11 +7,11 @@ namespace TradingBot.Tests;
 
 public sealed class BacktestTests
 {
-    private static readonly OrbSettings Settings = new(5, 2, 1, 3, 0.1m, 500, 5, 10);
+    private static readonly OpeningRangeBreakoutSettings Settings = new(5, 2, 1, 3, 0.1m, 500, 5, 10);
     private static readonly BacktestOptions Options = new(500, 1, 0, 0, 20, 40, 0.05m);
     private const string Header = "date,symbol,open,high,low,close,volume,openingVolume,p1,p2,p3,p4,p5";
 
-    private static BacktestReport Run(OrbSettings settings, BacktestOptions options, HistoryRow[] rows) =>
+    private static BacktestReport Run(OpeningRangeBreakoutSettings settings, BacktestOptions options, HistoryRow[] rows) =>
         BacktestEngine.Run(settings, options, rows, DemoCsv.Schedule);
 
     private static HistoryRow Row(int day) =>

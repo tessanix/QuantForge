@@ -11,7 +11,7 @@ public class EngineBoundaryTests
     {
         // LEAN timestamps each minute at its end. The first 102 USD print arrives at 15:56.
         var quotes = Enumerable.Range(5, 385)
-            .Select(i => new QuoteSample((i + 1) * 60, "XYZ", i < 385 ? 100m : 102m))
+            .Select(i => new SyntheticPriceEvent((i + 1) * 60, "XYZ", i < 385 ? 100m : 102m))
             .Where(q => q.SecondsFromOpen < 390 * 60).ToArray();
         var scenario = new SyntheticDay(new DateOnly(2026, 3, 10), new TimeOnly(16, 0), 5, 14,
             2200, 1.10m, 2, 0,

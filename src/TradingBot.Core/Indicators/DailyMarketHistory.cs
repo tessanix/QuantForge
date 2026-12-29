@@ -1,14 +1,14 @@
 namespace TradingBot.Core;
 
 /// <summary>Une instance par instrument et durée d’ouverture. Ajouter les séances une fois terminées.</summary>
-public sealed class DailyHistory
+public sealed class DailyMarketHistory
 {
     private readonly int _period;
     private readonly Queue<(long Daily, long Opening)> _volumes = new();
     private DateOnly? _lastDate;
     private decimal _previousClose, _dailySum, _openingSum, _atr, _initialRangeSum;
 
-    public DailyHistory(int period)
+    public DailyMarketHistory(int period)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(period);
         _period = period;

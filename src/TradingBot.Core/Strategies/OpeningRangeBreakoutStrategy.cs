@@ -8,12 +8,12 @@ public sealed record EntrySignal(string Symbol, decimal TriggerUsd, decimal Rela
 
 public interface IOpeningStrategy
 {
-    EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now);
+    EntrySignal? Evaluate(OpeningRangeBreakoutSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now);
 }
 
-public sealed class OrbStrategy : IOpeningStrategy
+public sealed class OpeningRangeBreakoutStrategy : IOpeningStrategy
 {
-    public EntrySignal? Evaluate(OrbSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now)
+    public EntrySignal? Evaluate(OpeningRangeBreakoutSettings settings, Candle candle, OpeningStatistics history, DateTimeOffset now)
     {
         if (!candle.IsAvailableAt(now) || candle.Open <= 5 || candle.Close <= candle.Open ||
             history.AtrUsd <= 0.50m || history.MeanDailyVolume < 1_000_000 ||

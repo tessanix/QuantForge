@@ -5,14 +5,14 @@ namespace TradingBot.Core;
 // Feed observations in chronological order, including unrealized P&L and costs.
 // Session dates use exchange local time. No external deposits or withdrawals.
 // A lock blocks new entries only. Protective exits must remain available.
-public sealed class LossGuard
+public sealed class LossLimitMonitor
 {
     private readonly decimal dailyUsd, weeklyUsd, drawdown;
     private decimal peak, dayOpen, weekOpen;
     private DateOnly? session;
     private bool dayLocked, weekLocked, reviewRequired;
 
-    public LossGuard(decimal initialUsd, decimal usdPerEur, decimal dailyLossEur,
+    public LossLimitMonitor(decimal initialUsd, decimal usdPerEur, decimal dailyLossEur,
         decimal weeklyLossEur, decimal drawdownFraction)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(initialUsd);

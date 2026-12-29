@@ -21,7 +21,7 @@ try
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    var settings = Load<OrbSettings>(args[1]);
+    var settings = Load<OpeningRangeBreakoutSettings>(args[1]);
     switch (args[0])
     {
         case "backtest":

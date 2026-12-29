@@ -5,7 +5,7 @@ namespace TradingBot.Tests;
 
 public class RiskBookTests
 {
-    private static readonly OrbSettings Settings = new(5, 14, 1, 3, 0.1m, 500, 5, 10);
+    private static readonly OpeningRangeBreakoutSettings Settings = new(5, 14, 1, 3, 0.1m, 500, 5, 10);
     private static readonly SizingInput Input = new(100, 3, 1, 0, 100, 0.70m, 4, 0.01m);
 
     [Fact]

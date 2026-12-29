@@ -7,13 +7,13 @@ namespace TradingBot.Backtesting;
 public sealed record BacktestOptions(decimal InitialUsd, decimal UsdPerEur, decimal FixedRoundTripUsd,
     decimal RoundTripBps, decimal DailyLossEur, decimal WeeklyLossEur, decimal DrawdownFraction);
 
-public sealed record BacktestReport(OrbSettings Strategy, BacktestOptions Options,
+public sealed record BacktestReport(OpeningRangeBreakoutSettings Strategy, BacktestOptions Options,
     int WarmupDays, decimal FinalUsd, Performance Metrics, List<SessionReport> Sessions);
 
 public static class BacktestEngine
 {
 
-    public static BacktestReport Run(OrbSettings settings, BacktestOptions options, IEnumerable<HistoryRow> source,
+    public static BacktestReport Run(OpeningRangeBreakoutSettings settings, BacktestOptions options, IEnumerable<HistoryRow> source,
         SessionSchedule schedule)
     {
         settings.Validate();
@@ -22,9 +22,9 @@ public static class BacktestEngine
             schedule.SecondsFromOpen.Zip(schedule.SecondsFromOpen.Skip(1)).Any(p => p.First >= p.Second) || options.InitialUsd <= 0)
             throw new ArgumentException("Horaires incompatibles ou capital invalide.");
         var equity = options.InitialUsd;
-        var guard = new LossGuard(equity, options.UsdPerEur, options.DailyLossEur,
+        var guard = new LossLimitMonitor(equity, options.UsdPerEur, options.DailyLossEur,
             options.WeeklyLossEur, options.DrawdownFraction);
-        var history = new Dictionary<string, DailyHistory>(StringComparer.Ordinal);
+        var history = new Dictionary<string, DailyMarketHistory>(StringComparer.Ordinal);
         var sessions = new List<SessionReport>();
         var rows = source.ToArray();
         if (rows.Zip(rows.Skip(1)).Any(p => p.First.Date > p.Second.Date))
@@ -40,11 +40,11 @@ public static class BacktestEngine
                 var openings = day.Select(r =>
                 {
                     var h = history[r.Symbol];
-                    return new OpeningSample(r.Symbol, r.TickUsd, r.Open, r.High, r.Low, r.Close, r.OpeningVolume,
+                    return new SyntheticOpeningData(r.Symbol, r.TickUsd, r.Open, r.High, r.Low, r.Close, r.OpeningVolume,
                         h.MeanOpeningVolume, h.MeanDailyVolume, h.AtrUsd, 0);
                 }).ToArray();
                 var quotes = schedule.SecondsFromOpen.SelectMany((seconds, i) =>
-                    day.Select(r => new QuoteSample(seconds, r.Symbol, r.Prices[i]))).ToArray();
+                    day.Select(r => new SyntheticPriceEvent(seconds, r.Symbol, r.Prices[i]))).ToArray();
                 var scenario = new SyntheticDay(group.Key, schedule.CloseNewYork, schedule.RangeMinutes, settings.LookbackSessions,
                     equity, options.UsdPerEur, options.FixedRoundTripUsd, options.RoundTripBps, openings, quotes);
                 guard.BeginDay(group.Key, equity);
@@ -65,7 +65,7 @@ public static class BacktestEngine
     }
 
     private static void RegisterAndValidateDay(DateOnly date, HistoryRow[] day,
-        Dictionary<string, DailyHistory> history, bool firstDay, int lookback, int sampleCount)
+        Dictionary<string, DailyMarketHistory> history, bool firstDay, int lookback, int sampleCount)
     {
         if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ||
             day.Select(r => r.Symbol).Distinct().Count() != day.Length)
@@ -78,7 +78,7 @@ public static class BacktestEngine
                 r.TickUsd <= 0 || r.Prices.Length != sampleCount || r.Prices.Concat([r.Open, r.High, r.Low, r.Close])
                     .Any(p => p <= 0 || p % r.TickUsd != 0))
                 throw new ArgumentException($"Données invalides le {date} pour {r.Symbol}.");
-            if (firstDay) history.Add(r.Symbol, new DailyHistory(lookback));
+            if (firstDay) history.Add(r.Symbol, new DailyMarketHistory(lookback));
             if (!history.ContainsKey(r.Symbol)) throw new ArgumentException("Univers synthétique variable.");
         }
         if (history.Count != day.Length) throw new ArgumentException("Symbole manquant.");

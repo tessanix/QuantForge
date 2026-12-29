@@ -1,6 +1,6 @@
 namespace TradingBot.Core;
 
-public sealed record OrbSettings(
+public sealed record OpeningRangeBreakoutSettings(
     int OpeningMinutes,
     int LookbackSessions,
     decimal MinimumRelativeVolume,

@@ -10,10 +10,10 @@ public sealed class RiskBook
     private readonly Dictionary<string, Decision> decisions = new(StringComparer.Ordinal);
     private readonly decimal fx;
     private readonly Lock gate = new();
-    private readonly OrbSettings settings;
+    private readonly OpeningRangeBreakoutSettings settings;
     private decimal available, unsettled, riskUsd;
 
-    public RiskBook(OrbSettings settings, decimal cashUsd, decimal usdPerEur)
+    public RiskBook(OpeningRangeBreakoutSettings settings, decimal cashUsd, decimal usdPerEur)
     {
         settings.Validate();
         ArgumentOutOfRangeException.ThrowIfNegative(cashUsd);

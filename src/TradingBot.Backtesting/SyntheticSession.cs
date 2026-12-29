@@ -4,7 +4,7 @@ using TradingBot.Core;
 
 namespace TradingBot.Backtesting;
 
-public sealed record OpeningSample(
+public sealed record SyntheticOpeningData(
     string Symbol,
     decimal TickUsd,
     decimal Open,
@@ -17,7 +17,7 @@ public sealed record OpeningSample(
     decimal AtrUsd,
     int DelaySeconds);
 
-public sealed record QuoteSample(int SecondsFromOpen, string Symbol, decimal PriceUsd);
+public sealed record SyntheticPriceEvent(int SecondsFromOpen, string Symbol, decimal PriceUsd);
 
 public sealed record SyntheticDay(
     DateOnly Date,
@@ -28,8 +28,8 @@ public sealed record SyntheticDay(
     decimal UsdPerEur,
     decimal FixedRoundTripUsd,
     decimal RoundTripBps,
-    OpeningSample[] Openings,
-    QuoteSample[] Quotes);
+    SyntheticOpeningData[] Openings,
+    SyntheticPriceEvent[] Quotes);
 
 public sealed record SessionEvent(
     DateTimeOffset AtUtc,
@@ -62,7 +62,7 @@ public sealed record SessionReport(
 
 public static class SyntheticSession
 {
-    public static SessionReport Run(OrbSettings settings, SyntheticDay day, LossGuard? guard = null,
+    public static SessionReport Run(OpeningRangeBreakoutSettings settings, SyntheticDay day, LossLimitMonitor? guard = null,
         IOpeningStrategy? strategy = null, IExitPolicy? exits = null)
     {
         settings.Validate();
@@ -78,7 +78,7 @@ public static class SyntheticSession
             throw new ArgumentException("Fenêtre incompatible avec les 55 minutes de surveillance.");
         var broker = new SimulatedBroker(settings, day, clock, guard, exits ?? new ProtectiveExit(), expiry, flatten);
         clock.AdvanceTo(decision);
-        var samples = SelectEntries(settings, day, clock, strategy ?? new OrbStrategy(), broker);
+        var samples = SelectEntries(settings, day, clock, strategy ?? new OpeningRangeBreakoutStrategy(), broker);
         broker.Observe();
 
         foreach (var quote in broker.Replay())
@@ -97,11 +97,11 @@ public static class SyntheticSession
         return broker.Finish();
     }
 
-    private static Dictionary<string, OpeningSample> SelectEntries(OrbSettings settings, SyntheticDay day,
+    private static Dictionary<string, SyntheticOpeningData> SelectEntries(OpeningRangeBreakoutSettings settings, SyntheticDay day,
         SessionClock clock, IOpeningStrategy strategy, SimulatedBroker broker)
     {
         var decision = clock.NowUtc;
-        var samples = new Dictionary<string, OpeningSample>(StringComparer.Ordinal);
+        var samples = new Dictionary<string, SyntheticOpeningData>(StringComparer.Ordinal);
         var signals = new List<EntrySignal>();
         foreach (var sample in day.Openings)
         {
