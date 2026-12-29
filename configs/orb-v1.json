@@ -1,0 +1,10 @@
+{
+  "openingMinutes": 5,
+  "lookbackSessions": 14,
+  "minimumRelativeVolume": 1,
+  "maxCandidates": 3,
+  "stopAtrFraction": 0.10,
+  "positionCapUsd": 500,
+  "riskPerTradeEur": 5,
+  "maxOpenRiskEur": 10
+}

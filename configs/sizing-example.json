@@ -1,0 +1,11 @@
+{
+  "entryUsd": 100,
+  "dailyAtrUsd": 3,
+  "usdPerEur": 1.10,
+  "availableSettledCashUsd": 2000,
+  "committedRiskEur": 0,
+  "fixedRoundTripUsd": 0.70,
+  "roundTripBps": 4,
+  "tickSizeUsd": 0.01
+}
+

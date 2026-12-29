@@ -1,0 +1,31 @@
+# Mémoire du projet
+
+Le propriétaire définit objectifs et contraintes. La conversation principale coordonne le développement. Le fil Questions annexes sert aux explications ponctuelles. Les agents sont activés par mission. Les décisions durables sont consignées ici.
+
+## Objectif et périmètre
+Construire le week-end une plateforme de recherche locale pour un développeur basé à Paris. Cible à terme de moins de 3 h de maintenance par semaine. Budget de services de 50 à 100 €/mois maximum. Capital envisagé de 2 000 €. Les 1 000 €/mois souhaités à terme restent une ambition sans rendement démontré.
+
+Premier scénario de recherche : actions ordinaires américaines, achat seul, sans levier, sorties en séance. IBKR cash envisagé. Les limites expérimentales figurent dans le [protocole](recherche-strategies-intraday.md). Voir aussi les [comparaisons ORB](comparaison-orb.md). Aucun test sur données réelles à ce stade.
+
+## Décisions d'architecture
+| Décision | Motif et conséquence |
+|---|---|
+| ADR-001 · .NET 10 et C# 14 | Cible commune avec LEAN, centralisée dans Directory.Build.props |
+| ADR-002 · Monolithe modulaire | Exploitation locale simple, extraction de services si un besoin mesuré apparaît |
+| ADR-003 · Adaptateur LEAN | Domaine indépendant, préserver les mêmes règles en simulation et en exécution. Sonde isolée tant que les dépendances signalées restent à examiner |
+| ADR-004 · Console et JSON strict | Expériences scriptables, rejet des paramètres inconnus ou dupliqués |
+| ADR-005 · Unités explicites | decimal pour prix et budgets, long pour volumes, double pour statistiques. UTC pour les instants, calendrier de New York pour les séances |
+| ADR-006 · Traçabilité | Distinguer signal, décision, ordre, exécution partielle et position. Journaliser les refus et les informations disponibles à la décision |
+| ADR-007 · Reproductibilité | Conserver version du code, configuration, données, coûts, graines et résultats, y compris les échecs |
+| ADR-008 · Catalogue | Recherche → backtest → simulation prospective → éligible → actif → suspendu ou archivé. Versionner les modifications, conserver les échecs |
+| ADR-009 · Risque | Centraliser les réservations de cash et de risque. Surveiller séparément incidents techniques, pertes et dérive statistique. Suspension automatique envisagée, réactivation et remplacement soumis à validation humaine |
+| ADR-010 · Coordination | Missions limitées et revues indépendantes selon [AGENTS.md](../AGENTS.md) |
+
+## Feuille de route
+1. Fondations du domaine, dimensionnement, horloge injectable et tests.
+2. Adaptateur et rejeu d'une séance synthétique, puis contrôle de la qualité des données historiques.
+3. ORB de référence et témoins, frais et glissement, portefeuille et rapports par expérience.
+4. Simulation prospective, suivi des stratégies en parallèle, alertes et rapprochement. Examiner les stratégies alternatives et le ML sur leur apport net.
+5. Le passage au réel fera l'objet d'une décision distincte. Prévoir la possibilité de rester entièrement en liquidités.
+
+Consulter le [suivi des travaux](sprint-01.md) avant de reprendre une tâche.

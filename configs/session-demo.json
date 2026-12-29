@@ -1,0 +1,109 @@
+{
+  "date": "2026-03-10",
+  "closeNewYork": "16:00:00",
+  "rangeMinutes": 5,
+  "historySessions": 14,
+  "cashUsd": 2200,
+  "usdPerEur": 1.1,
+  "fixedRoundTripUsd": 0.7,
+  "roundTripBps": 4,
+  "openings": [
+    {
+      "symbol": "ALFA",
+      "tickUsd": 0.01,
+      "open": 99,
+      "high": 99.99,
+      "low": 98.9,
+      "close": 99.8,
+      "volume": 50000,
+      "meanOpeningVolume": 10000,
+      "meanDailyVolume": 2000000,
+      "atrUsd": 3,
+      "delaySeconds": 0
+    },
+    {
+      "symbol": "BETA",
+      "tickUsd": 0.01,
+      "open": 49,
+      "high": 49.99,
+      "low": 48.9,
+      "close": 49.8,
+      "volume": 40000,
+      "meanOpeningVolume": 10000,
+      "meanDailyVolume": 2000000,
+      "atrUsd": 2,
+      "delaySeconds": 0
+    },
+    {
+      "symbol": "GAMA",
+      "tickUsd": 0.01,
+      "open": 99,
+      "high": 99.99,
+      "low": 98.9,
+      "close": 99.8,
+      "volume": 30000,
+      "meanOpeningVolume": 10000,
+      "meanDailyVolume": 2000000,
+      "atrUsd": 3,
+      "delaySeconds": 0
+    },
+    {
+      "symbol": "LATE",
+      "tickUsd": 0.01,
+      "open": 99,
+      "high": 99.99,
+      "low": 98.9,
+      "close": 99.8,
+      "volume": 80000,
+      "meanOpeningVolume": 10000,
+      "meanDailyVolume": 2000000,
+      "atrUsd": 3,
+      "delaySeconds": 1
+    },
+    {
+      "symbol": "CALM",
+      "tickUsd": 0.01,
+      "open": 99,
+      "high": 99.99,
+      "low": 98.9,
+      "close": 99.8,
+      "volume": 5000,
+      "meanOpeningVolume": 10000,
+      "meanDailyVolume": 2000000,
+      "atrUsd": 3,
+      "delaySeconds": 0
+    }
+  ],
+  "quotes": [
+    {
+      "secondsFromOpen": 310,
+      "symbol": "ALFA",
+      "priceUsd": 99.99
+    },
+    {
+      "secondsFromOpen": 360,
+      "symbol": "ALFA",
+      "priceUsd": 100
+    },
+    {
+      "secondsFromOpen": 480,
+      "symbol": "BETA",
+      "priceUsd": 50
+    },
+    {
+      "secondsFromOpen": 640,
+      "symbol": "BETA",
+      "priceUsd": 49.75
+    },
+    {
+      "secondsFromOpen": 3600,
+      "symbol": "GAMA",
+      "priceUsd": 101
+    },
+    {
+      "secondsFromOpen": 23100,
+      "symbol": "ALFA",
+      "priceUsd": 102
+    }
+  ]
+}
