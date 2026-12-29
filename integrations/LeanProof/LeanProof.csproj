@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>Exe</OutputType>
+  <Nullable>disable</Nullable>
+ </PropertyGroup>
+ <ItemGroup>
+  <PackageReference Include="QuantConnect.Lean.Engine" Version="[2.5.18356]" />
+  <PackageReference Include="QuantConnect.Queues" Version="[2.5.18356]" />
+  <PackageReference Include="QuantConnect.Messaging" Version="[2.5.18356]" />
+ </ItemGroup>
+</Project>
+
