@@ -1,0 +1,5 @@
+{
+  "symbols": ["AAPL", "MSFT", "AMZN", "GOOGL", "META", "NVDA", "AMD", "INTC", "CSCO", "QCOM"],
+  "firstMonth": 1,
+  "lastMonth": 12
+}

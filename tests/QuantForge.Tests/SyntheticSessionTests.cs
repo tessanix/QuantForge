@@ -1,4 +1,4 @@
-using QuantForge.Core;
+using QuantForge.Core.Strategies;
 using Xunit;
 
 namespace QuantForge.Tests;
@@ -20,7 +20,8 @@ public sealed class SyntheticSessionTests
     public void GapThroughStopUsesObservedPriceAndDoesNotReenter()
     {
         var report = SyntheticSession.Run(Settings, Day(new SyntheticPriceEvent(300, "XYZ", 99.99m),
-            new SyntheticPriceEvent(301, "XYZ", 100), new SyntheticPriceEvent(302, "XYZ", 99.71m), new SyntheticPriceEvent(303, "XYZ", 99.50m),
+            new SyntheticPriceEvent(301, "XYZ", 100), new SyntheticPriceEvent(302, "XYZ", 99.71m),
+            new SyntheticPriceEvent(303, "XYZ", 99.50m),
             new SyntheticPriceEvent(304, "XYZ", 101)));
         var trade = Assert.Single(report.Trades);
         Assert.Equal("Stop", trade.Reason);
@@ -103,7 +104,10 @@ public sealed class SyntheticSessionTests
     [Fact]
     public void HourRangeCanEnterAfter1030()
     {
-        var day = Day(new SyntheticPriceEvent(3601, "XYZ", 100), new SyntheticPriceEvent(23100, "XYZ", 101)) with { RangeMinutes = 60 };
+        var day = Day(new SyntheticPriceEvent(3601, "XYZ", 100), new SyntheticPriceEvent(23100, "XYZ", 101)) with
+        {
+            RangeMinutes = 60
+        };
         var report = SyntheticSession.Run(Settings with { OpeningMinutes = 60 }, day);
         Assert.Equal(4.10m, Assert.Single(report.Trades).NetUsd);
     }

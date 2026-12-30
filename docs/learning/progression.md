@@ -4,6 +4,8 @@
 
 ## Point de reprise
 
+Vague 4 — ATR de Wilder compris (réutilisation de la valeur précédente). Lien horaire/prix CSV identifié. À consolider : secondes depuis 9 h 30, adaptation du lecteur CSV, motifs C# and/or et retrait du volume le plus ancien. Revoir pourquoi Add intervient après la séance simulée.
+
 Vague 2 — [journal du sprint](../sprint-01.md). Revue guidée du parcours ALFA et de RiskBook.Reserve. À vérifier avec le développeur avant de valider la compréhension de RISK-002 — expliquer ce qui arrive si le calcul de taille sort du verrou, puis distinguer deux signaux concurrents du rejeu de la même décision. Étudier ensuite Cancel et Close.
 
 ## Bilan des exercices A à J

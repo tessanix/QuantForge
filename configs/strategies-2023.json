@@ -1,0 +1,74 @@
+[
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 0,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 1,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 2,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 0,
+    "entryStart": "10:00:00",
+    "entryEnd": "11:30:00"
+  },
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 0,
+    "entryStart": "11:30:00",
+    "entryEnd": "14:00:00"
+  },
+  {
+    "strategy": "VwapMeanReversion",
+    "variant": 0,
+    "entryStart": "14:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 0,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 1,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 2,
+    "entryStart": "10:00:00",
+    "entryEnd": "15:30:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 0,
+    "entryStart": "10:00:00",
+    "entryEnd": "11:30:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 0,
+    "entryStart": "11:30:00",
+    "entryEnd": "14:00:00"
+  },
+  {
+    "strategy": "TrendPullback",
+    "variant": 0,
+    "entryStart": "14:00:00",
+    "entryEnd": "15:30:00"
+  }
+]

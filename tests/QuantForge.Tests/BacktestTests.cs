@@ -1,28 +1,32 @@
-using QuantForge.Infrastructure;
 using QuantForge.Core.Market;
-using QuantForge.Core;
+using QuantForge.Core.Strategies;
+using QuantForge.Infrastructure;
 using Xunit;
 
 namespace QuantForge.Tests;
 
 public sealed class BacktestTests
 {
-    private static readonly OpeningRangeBreakoutSettings Settings = new(5, 2, 1, 3, 0.1m, 500, 5, 10);
-    private static readonly BacktestOptions Options = new(500, 1, 0, 0, 20, 40, 0.05m);
     private const string Header = "date,symbol,open,high,low,close,volume,openingVolume,p1,p2,p3,p4,p5";
+    private static readonly OpeningRangeBreakoutSettings _settings = new(5, 2, 1, 3, 0.1m, 500, 5, 10);
+    private static readonly BacktestOptions _options = new(500, 1, 0, 0, 20, 40, 0.05m);
 
-    private static BacktestReport Run(OpeningRangeBreakoutSettings settings, BacktestOptions options, HistoryRow[] rows) =>
-        BacktestEngine.Run(settings, options, rows, DemoCsv.Schedule);
+    private static BacktestReport Run(OpeningRangeBreakoutSettings settings, BacktestOptions options, HistoryRow[] rows)
+    {
+        return BacktestEngine.Run(settings, options, rows, DemoCsv.Schedule);
+    }
 
-    private static HistoryRow Row(int day) =>
-        new(new DateOnly(2026, 1, day), "XYZ", 98, 99.99m, 97, 99,
+    private static HistoryRow Row(int day)
+    {
+        return new HistoryRow(new DateOnly(2026, 1, day), "XYZ", 98, 99.99m, 97, 99,
             1_000_000, 1000, [100, 100, 100, 100, 101], 0.01m);
+    }
 
     [Fact]
     public void SettlesAfterWeekendAndReplaysDeterministically()
     {
         HistoryRow[] rows = [Row(7), Row(8), Row(9), Row(12)];
-        var report = Run(Settings, Options, rows);
+        var report = Run(_settings, _options, rows);
         Assert.Equal(2, report.WarmupDays);
         Assert.Equal(2, report.Sessions.Count);
         var friday = report.Sessions[0];
@@ -32,7 +36,7 @@ public sealed class BacktestTests
         Assert.Equal(505m, monday.InitialUsd);
         Assert.Equal(5, Assert.Single(monday.Trades).Shares);
         Assert.Equal(510m, report.FinalUsd);
-        var replay = Run(Settings, Options, rows);
+        var replay = Run(_settings, _options, rows);
         Assert.Equal(report.Sessions.SelectMany(s => s.Events), replay.Sessions.SelectMany(s => s.Events));
     }
 
@@ -40,8 +44,8 @@ public sealed class BacktestTests
     public void FuturePriceSpikeCannotChangeInitialStopOrQuantity()
     {
         var spike = Row(9) with { Prices = [100, 150, 100, 100, 101] };
-        var baseline = Run(Settings, Options, [Row(7), Row(8), Row(9)]);
-        var altered = Run(Settings, Options, [Row(7), Row(8), spike]);
+        var baseline = Run(_settings, _options, [Row(7), Row(8), Row(9)]);
+        var altered = Run(_settings, _options, [Row(7), Row(8), spike]);
         var trade = Assert.Single(altered.Sessions.Single().Trades);
         Assert.Equal(99.60m, trade.StopUsd);
         var original = Assert.Single(baseline.Sessions.Single().Trades);
@@ -53,7 +57,7 @@ public sealed class BacktestTests
     public void DailyVolumeOnlyChangesNextSessionEligibility()
     {
         var lowVolume = Row(9) with { Volume = 1000 };
-        var result = Run(Settings, Options, [Row(7), Row(8), lowVolume, Row(12)]);
+        var result = Run(_settings, _options, [Row(7), Row(8), lowVolume, Row(12)]);
         Assert.Single(result.Sessions[0].Trades);
         Assert.Empty(result.Sessions[1].Trades);
     }
@@ -69,14 +73,15 @@ public sealed class BacktestTests
     [Fact]
     public void RejectsNonChronologicalInput()
     {
-        Assert.Throws<ArgumentException>(() => Run(Settings, Options, [Row(8), Row(7), Row(9)]));
+        Assert.Throws<ArgumentException>(() => Run(_settings, _options, [Row(8), Row(7), Row(9)]));
     }
+
     [Fact]
     public void LossLockBlocksNewSignalsButAllowsExit()
     {
         var loss = Row(9) with { Prices = [100, 99, 99, 99, 99] };
         var second = Row(9) with { Symbol = "AAA", Prices = [99, 100, 100, 100, 101] };
-        var result = Run(Settings, Options with { InitialUsd = 2000, DailyLossEur = 1 },
+        var result = Run(_settings, _options with { InitialUsd = 2000, DailyLossEur = 1 },
             [Row(7), Row(7) with { Symbol = "AAA" }, Row(8), Row(8) with { Symbol = "AAA" }, loss, second]);
         var day = Assert.Single(result.Sessions);
         Assert.Equal("Stop", Assert.Single(day.Trades).Reason);

@@ -1,13 +1,22 @@
-using QuantForge.Core;
-
 namespace QuantForge.Backtesting;
 
 /// <summary>Ratios en fractions. Résultats par opération après frais, drawdown aux clôtures.</summary>
 public sealed record Performance(
-    int SessionCount, int TradeCount, decimal GrossUsd, decimal FeesUsd, decimal NetUsd,
-    decimal? WinRate, decimal? ProfitFactor, decimal? ExpectancyUsd,
-    decimal MaxDrawdownUsd, decimal MaxDrawdownFraction, double? Sharpe, double? Sortino,
-    decimal? AverageMfeUsd, decimal? AverageMaeUsd, double? AverageDurationMinutes)
+    int SessionCount,
+    int TradeCount,
+    decimal GrossUsd,
+    decimal FeesUsd,
+    decimal NetUsd,
+    decimal? WinRate,
+    decimal? ProfitFactor,
+    decimal? ExpectancyUsd,
+    decimal MaxDrawdownUsd,
+    decimal MaxDrawdownFraction,
+    double? Sharpe,
+    double? Sortino,
+    decimal? AverageMfeUsd,
+    decimal? AverageMaeUsd,
+    double? AverageDurationMinutes)
 {
     public static Performance Calculate(IReadOnlyList<SessionReport> sessions)
     {
@@ -24,7 +33,8 @@ public sealed record Performance(
         {
             var day = sessions[i];
             if (day.InitialUsd <= 0 || (i > 0 && day.Date <= sessions[i - 1].Date))
-                throw new ArgumentException("Capital positif et séances chronologiques uniques requis.", nameof(sessions));
+                throw new ArgumentException("Capital positif et séances chronologiques uniques requis.",
+                    nameof(sessions));
             var equity = day.InitialUsd + day.NetUsd;
             peak = Math.Max(peak, equity);
             drawdown = Math.Max(drawdown, peak - equity);
@@ -41,7 +51,7 @@ public sealed record Performance(
         // Taux sans risque et rendement cible nuls, 252 séances par an.
         var n = sessions.Count;
         var annual = mean * Math.Sqrt(252);
-        return new(n, trades.Length, net + fees, fees, net,
+        return new Performance(n, trades.Length, net + fees, fees, net,
             trades.Length == 0 ? null : (decimal)wins.Length / trades.Length,
             losses == 0 ? null : wins.Sum(t => t.NetUsd) / losses,
             trades.Length == 0 ? null : net / trades.Length,

@@ -1,124 +1,237 @@
 using QuantForge.Core;
+using QuantForge.Core.Strategies;
 
 namespace QuantForge.Backtesting;
 
-internal sealed class SimulatedBroker(OpeningRangeBreakoutSettings settings, SyntheticDay day, SessionClock clock,
-    LossLimitMonitor? guard, IExitPolicy exits, DateTimeOffset expiry, DateTimeOffset flatten)
-{
-    private readonly RiskBook book = new(settings, day.CashUsd, day.UsdPerEur);
-    private readonly List<SessionEvent> events = [new(clock.OpenUtc, "", "Open")];
-    private readonly List<ClosedTrade> trades = [];
-    private readonly Dictionary<string, EntrySignal> pending = new();
-    private readonly Dictionary<string, SimulatedPosition> positions = new();
-    private string? suspended;
+internal sealed class SimulatedBroker(
+    OpeningRangeBreakoutSettings settings,
+    SyntheticDay day,
+    SessionClock clock,
+    LossLimitMonitor? guard,
+    IExitPolicy exits,
+    DateTimeOffset expiry,
+    DateTimeOffset flatten
+) {
+    private readonly RiskBook _book = new(settings, day.CashUsd, day.UsdPerEur);
+    private readonly List<SessionEvent> _events = [new(clock.OpenUtc, "", "Open")];
+    private readonly Dictionary<string, EntrySignal> _pending = new();
+    private readonly Dictionary<string, SimulatedPosition> _positions = new();
+    private readonly List<ClosedTrade> _trades = [];
+    private string? _suspended;
+    private int _intradayCandidates;
 
-    public void Record(SessionEvent item) => events.Add(item);
+    public void Record(SessionEvent item)
+    {
+        _events.Add(item);
+    }
 
     public void Arm(EntrySignal signal)
     {
-        if (pending.Count < settings.MaxCandidates)
+        if (_pending.Count < settings.MaxCandidates)
         {
-            pending.Add(signal.Symbol, signal);
-            events.Add(new(clock.NowUtc, signal.Symbol, "Armed", signal.TriggerUsd));
+            _pending.Add(signal.Symbol, signal);
+            _events.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "Armed", signal.TriggerUsd)
+                { Indicators = signal.Indicators });
         }
-        else events.Add(new(clock.NowUtc, signal.Symbol, "RankExcluded"));
+        else
+        {
+            _events.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "RankExcluded")
+                { Indicators = signal.Indicators, Reasons = ["CandidateLimitReached"] });
+        }
     }
 
     public void Observe()
     {
         if (guard is null) return;
-        var equity = book.AvailableCashUsd + book.UnsettledUsd +
-            positions.Values.Sum(p => p.Mark * p.Size.Shares);
+        var equity = day.PendingSettlementUsd + _book.AvailableCashUsd + _book.UnsettledUsd +
+                     _positions.Values.Sum(p => p.Mark * p.Size.Shares);
         var reason = guard.Observe(equity);
-        if (reason != null && reason != suspended)
-            events.Add(new(clock.NowUtc, "", "Suspended", Detail: reason));
-        suspended = reason;
+        if (reason != null && reason != _suspended)
+            _events.Add(new SessionEvent(clock.NowUtc, "", "Suspended", Detail: reason)
+            {
+                Risk = new RiskSnapshot(equity, guard.PeakUsd, (guard.PeakUsd - equity) / guard.PeakUsd)
+            });
+        _suspended = reason;
     }
 
     public void Expire()
     {
-        foreach (var symbol in pending.Keys) events.Add(new SessionEvent(expiry, symbol, "Expired"));
-        pending.Clear();
+        foreach (var symbol in _pending.Keys) _events.Add(new SessionEvent(expiry, symbol, "Expired"));
+        _pending.Clear();
     }
 
-    // Les événements de même date sont traités dans l'ordre explicite du scénario.
+    // A minute low is known only at the end of the bar. Process it before marking the next opens.
+    private readonly Queue<MinuteObservation> _minutes = new();
+    private readonly Dictionary<string, DateTimeOffset> _nextOpen = new();
+
+    private sealed record MinuteObservation(
+        DateTimeOffset End,
+        string Symbol,
+        decimal Low,
+        decimal Tick,
+        decimal SlippageBps);
+
+    private void CompleteMinutes(DateTimeOffset through)
+    {
+        while (_minutes.TryPeek(out var minute) && minute.End <= through)
+        {
+            _minutes.Dequeue();
+            clock.AdvanceTo(minute.End);
+            var position = _positions[minute.Symbol];
+            if (minute.Low <= position.ActiveStopUsd)
+            {
+                // The mark still holds this minute's opening print, even on the entry bar.
+                var price = day.StopFill == "StopPrice" ? Math.Min(position.ActiveStopUsd, position.Mark) : minute.Low;
+                var fill = ExecutionPrice.Sell(price, minute.Tick, minute.SlippageBps);
+                Close(minute.Symbol, "Stop", fill, day.StopFill);
+            }
+            else
+            {
+                position.RecordExcursion(minute.Low);
+            }
+        }
+    }
+
     public IEnumerable<SyntheticPriceEvent> Replay()
     {
-        if (guard is null) return day.Quotes;
-        return Batches();
-    }
-
-    private IEnumerable<SyntheticPriceEvent> Batches()
-    {
-        // Le CSV multi-séances fournit un instantané par heure et par titre.
-        foreach (var batch in day.Quotes.GroupBy(q => q.SecondsFromOpen))
+        if (guard is null)
         {
-            foreach (var q in batch)
-                if (positions.TryGetValue(q.Symbol, out var held)) held.Update(q.PriceUsd);
-            var ordered = batch.OrderByDescending(q => positions.ContainsKey(q.Symbol))
-                .ThenByDescending(q => pending.GetValueOrDefault(q.Symbol)?.RelativeVolume ?? 0)
-                .ThenBy(q => q.Symbol, StringComparer.Ordinal).ToArray();
-            foreach (var q in ordered) yield return q;
+            foreach (var quote in day.Quotes)
+            {
+                ArgumentNullException.ThrowIfNull(quote);
+                CompleteMinutes(clock.OpenUtc.AddSeconds(quote.SecondsFromOpen));
+                yield return quote;
+            }
         }
+        else
+        {
+            foreach (var batch in day.Quotes.GroupBy(q => q.SecondsFromOpen))
+            {
+                CompleteMinutes(clock.OpenUtc.AddSeconds(batch.Key));
+                foreach (var q in batch)
+                    if (_positions.TryGetValue(q.Symbol, out var held))
+                        held.Update(q.PriceUsd);
+                var ordered = batch.OrderByDescending(q => _positions.ContainsKey(q.Symbol))
+                    .ThenByDescending(q => q.EntryPriority ?? _pending.GetValueOrDefault(q.Symbol)?.RelativeVolume ?? 0)
+                    .ThenBy(q => q.Symbol, StringComparer.Ordinal).ToArray();
+                foreach (var q in ordered) yield return q;
+            }
+        }
+        CompleteMinutes(clock.CloseUtc);
     }
 
     public void Process(SyntheticPriceEvent quote, SyntheticOpeningData sample)
     {
         var symbol = quote.Symbol;
         var price = quote.PriceUsd;
-        if (positions.TryGetValue(symbol, out var position))
+        if (quote.SlippageBps is < 0 or >= 10_000)
+            throw new ArgumentException("Glissement invalide.");
+        if (quote.LowUsd is decimal low && (low <= 0 || low > price + sample.TickUsd / 2 ||
+            quote.SecondsFromOpen % 60 != 0 || clock.NowUtc.AddMinutes(1) > clock.CloseUtc))
+            throw new ArgumentException("Plus bas minute incompatible avec le prix ou l'heure.");
+
+        if (_nextOpen.GetValueOrDefault(symbol) > clock.NowUtc)
+            throw new ArgumentException("Observation superposée à une minute en cours.");
+        if (quote.LowUsd.HasValue) _nextOpen[symbol] = clock.NowUtc.AddMinutes(1);
+
+        if (_positions.TryGetValue(symbol, out var position))
         {
             position.Update(price);
             Observe();
-            var reason = exits.Evaluate(price, position.Size.StopUsd, clock.NowUtc, flatten);
-            if (reason is null) return;
-            book.Close(symbol, price);
-            positions.Remove(symbol);
-            trades.Add(position.Close(symbol, reason, clock.NowUtc));
-            events.Add(new(clock.NowUtc, symbol, reason, price, position.Size.Shares));
+            var reason = exits.Evaluate(price, position.ActiveStopUsd, clock.NowUtc, flatten)
+                         ?? position.AdditionalExit(day.ExitMode, clock.NowUtc);
+            if (reason != null)
+            {
+                Close(symbol, reason, ExecutionPrice.Sell(price, sample.TickUsd, quote.SlippageBps));
+                return;
+            }
+            if (day.ExitMode == "Trailing" && position.RaiseStop(sample.TickUsd))
+                _events.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
         }
-        else if (pending.TryGetValue(symbol, out var signal) && price >= signal.TriggerUsd)
+        else if (quote.EntryPriority.HasValue)
         {
-            pending.Remove(symbol);
-            Fill(symbol, price, sample);
+            if (_intradayCandidates >= settings.MaxCandidates)
+            {
+                Record(new SessionEvent(clock.NowUtc, symbol, "RankExcluded", price)
+                {
+                    Reasons = ["CandidateLimitReached"],
+                    OpeningRelativeVolume = quote.EntryPriority
+                });
+                return;
+            }
+            _intradayCandidates++;
+            Fill(quote, sample);
         }
+        else if (_pending.TryGetValue(symbol, out var signal) && price >= signal.TriggerUsd)
+        {
+            _pending.Remove(symbol);
+            Fill(quote, sample);
+        }
+
+        if (quote.LowUsd is decimal minimum && _positions.ContainsKey(symbol))
+            _minutes.Enqueue(new MinuteObservation(clock.NowUtc.AddMinutes(1), symbol, minimum,
+                sample.TickUsd, quote.SlippageBps));
     }
 
-    private void Fill(string symbol, decimal price, SyntheticOpeningData sample)
+    private void Close(
+        string symbol,
+        string reason,
+        decimal fill,
+        string? detail = null
+    ) {
+        var position = _positions[symbol];
+        position.Update(fill);
+        _book.Close(symbol, fill);
+        _positions.Remove(symbol);
+        _trades.Add(position.Close(symbol, reason, clock.NowUtc));
+        _events.Add(new SessionEvent(clock.NowUtc, symbol, reason, fill, position.Size.Shares, detail));
+        Observe();
+    }
+
+    private void Fill(SyntheticPriceEvent quote, SyntheticOpeningData sample)
     {
+        var symbol = quote.Symbol;
+        var price = ExecutionPrice.Buy(quote.PriceUsd, sample.TickUsd, quote.SlippageBps);
         var time = clock.NowUtc;
-        events.Add(new SessionEvent(time, symbol, "Breakout", price));
-        if (suspended != null)
+        _events.Add(new SessionEvent(time, symbol, day.Intraday ? "Signal" : "Breakout", quote.PriceUsd)
         {
-            events.Add(new(time, symbol, "Rejected", Detail: suspended));
-            return;
-        }
-        var reservation = book.Reserve(symbol, new SizingInput(price, sample.AtrUsd, day.UsdPerEur,
-            book.AvailableCashUsd, book.OpenRiskEur, day.FixedRoundTripUsd, day.RoundTripBps, sample.TickUsd));
-        if (!reservation.Approved)
+            OpeningRelativeVolume = quote.EntryPriority
+        });
+        if (_suspended != null)
         {
-            events.Add(new SessionEvent(time, symbol, "Rejected", Detail: reservation.Reason));
+            _events.Add(new SessionEvent(time, symbol, "Rejected", Detail: _suspended));
             return;
         }
 
-        positions.Add(symbol, new SimulatedPosition(price, reservation.Size, time));
-        events.Add(new SessionEvent(time, symbol, "Filled", price, reservation.Size.Shares));
+        var reservation = _book.Reserve(symbol, new SizingInput(price, sample.AtrUsd, day.UsdPerEur,
+            _book.AvailableCashUsd, _book.OpenRiskEur, day.FixedRoundTripUsd, day.RoundTripBps, sample.TickUsd)
+            { ExitSlippageBps = quote.SlippageBps });
+        if (!reservation.Approved)
+        {
+            _events.Add(new SessionEvent(time, symbol, "Rejected", Detail: reservation.Reason));
+            return;
+        }
+
+        var position = new SimulatedPosition(price, reservation.Size, time);
+        position.Update(quote.PriceUsd);
+        _positions.Add(symbol, position);
+        _events.Add(new SessionEvent(time, symbol, "Filled", price, reservation.Size.Shares));
         Observe();
     }
 
     public SessionReport Finish()
     {
         Expire();
-        if (positions.Count > 0)
+        if (_positions.Count > 0)
             throw new ArgumentException("Liquidation impossible, cours manquant pour " +
-                                        string.Join(", ", positions.Keys));
+                                        string.Join(", ", _positions.Keys));
         clock.AdvanceTo(clock.CloseUtc);
-        events.Add(new SessionEvent(clock.NowUtc, "", "Closed"));
-        var net = trades.Sum(t => t.NetUsd);
-        if (book.AvailableCashUsd + book.UnsettledUsd != day.CashUsd + net || book.OpenRiskEur != 0)
+        _events.Add(new SessionEvent(clock.NowUtc, "", "Closed"));
+        var net = _trades.Sum(t => t.NetUsd);
+        if (_book.AvailableCashUsd + _book.UnsettledUsd != day.CashUsd + net || _book.OpenRiskEur != 0)
             throw new InvalidOperationException("Échec du rapprochement de fin de séance.");
-        return new SessionReport(day.Date, day.CashUsd, book.AvailableCashUsd, book.UnsettledUsd, net, book.OpenRiskEur,
-            trades,
-            events);
+        return new SessionReport(day.Date, day.CashUsd, _book.AvailableCashUsd, _book.UnsettledUsd, net, _book.OpenRiskEur,
+            _trades,
+            _events);
     }
 }

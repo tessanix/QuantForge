@@ -1,4 +1,3 @@
-using QuantForge.Core;
 using Xunit;
 
 namespace QuantForge.Tests;
@@ -7,10 +6,14 @@ public class PerformanceTests
 {
     private static SessionReport Day(int day, decimal capital, decimal net)
     {
-        List<ClosedTrade> trades = net == 0 ? [] :
-            [new ClosedTrade("XYZ", 1, 100, 101 + net, 80, 1, net, "Close")
-                { MfeUsd = Math.Max(0, net + 1), MaeUsd = Math.Min(0, net + 1), DurationMinutes = day }];
-        return new(new(2026, 3, day), capital, capital + net, 0, net, 0, trades, []);
+        List<ClosedTrade> trades = net == 0
+            ? []
+            :
+            [
+                new ClosedTrade("XYZ", 1, 100, 101 + net, 80, 1, net, "Close")
+                    { MfeUsd = Math.Max(0, net + 1), MaeUsd = Math.Min(0, net + 1), DurationMinutes = day }
+            ];
+        return new SessionReport(new DateOnly(2026, 3, day), capital, capital + net, 0, net, 0, trades, []);
     }
 
     [Fact]

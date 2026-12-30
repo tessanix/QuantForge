@@ -1,6 +1,7 @@
-using QuantForge.Core.Market;
-
+using System.Text.Json.Serialization;
 using QuantForge.Core;
+using QuantForge.Core.Market;
+using QuantForge.Core.Strategies;
 
 namespace QuantForge.Backtesting;
 
@@ -17,7 +18,12 @@ public sealed record SyntheticOpeningData(
     decimal AtrUsd,
     int DelaySeconds);
 
-public sealed record SyntheticPriceEvent(int SecondsFromOpen, string Symbol, decimal PriceUsd);
+public sealed record SyntheticPriceEvent(int SecondsFromOpen, string Symbol, decimal PriceUsd)
+{
+    internal decimal? EntryPriority { get; init; }
+    public decimal? LowUsd { get; init; }
+    public decimal SlippageBps { get; init; }
+}
 
 public sealed record SyntheticDay(
     DateOnly Date,
@@ -29,7 +35,16 @@ public sealed record SyntheticDay(
     decimal FixedRoundTripUsd,
     decimal RoundTripBps,
     SyntheticOpeningData[] Openings,
-    SyntheticPriceEvent[] Quotes);
+    SyntheticPriceEvent[] Quotes
+) {
+    internal string StopFill { get; init; } = "MinuteLow";
+    internal string ExitMode { get; init; } = "Close";
+    internal bool Intraday { get; init; }
+    internal bool RawObservations { get; init; }
+    internal decimal PendingSettlementUsd { get; init; }
+}
+
+public sealed record RiskSnapshot(decimal EquityUsd, decimal PeakUsd, decimal DrawdownFraction);
 
 public sealed record SessionEvent(
     DateTimeOffset AtUtc,
@@ -37,7 +52,20 @@ public sealed record SessionEvent(
     string Kind,
     decimal? PriceUsd = null,
     int Shares = 0,
-    string? Detail = null);
+    string? Detail = null
+) {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? OpeningRelativeVolume { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RiskSnapshot? Risk { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Reasons { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OpeningIndicators? Indicators { get; init; }
+}
 
 public sealed record ClosedTrade(
     string Symbol,
@@ -48,7 +76,9 @@ public sealed record ClosedTrade(
     decimal FeesUsd,
     decimal NetUsd,
     string Reason,
-    decimal MfeUsd = 0, decimal MaeUsd = 0, double DurationMinutes = 0);
+    decimal MfeUsd = 0,
+    decimal MaeUsd = 0,
+    double DurationMinutes = 0);
 
 public sealed record SessionReport(
     DateOnly Date,
@@ -62,9 +92,13 @@ public sealed record SessionReport(
 
 public static class SyntheticSession
 {
-    public static SessionReport Run(OpeningRangeBreakoutSettings settings, SyntheticDay day, LossLimitMonitor? guard = null,
-        IOpeningStrategy? strategy = null, IExitPolicy? exits = null)
-    {
+    public static SessionReport Run(
+        OpeningRangeBreakoutSettings settings,
+        SyntheticDay day,
+        LossLimitMonitor? guard = null,
+        IOpeningStrategy? strategy = null,
+        IExitPolicy? exits = null
+    ) {
         settings.Validate();
         if (day.RangeMinutes != settings.OpeningMinutes || day.HistorySessions != settings.LookbackSessions ||
             day.CashUsd < 0 || day.UsdPerEur <= 0 || day.FixedRoundTripUsd < 0 || day.RoundTripBps < 0 ||
@@ -78,7 +112,9 @@ public static class SyntheticSession
             throw new ArgumentException("Fenêtre incompatible avec les 55 minutes de surveillance.");
         var broker = new SimulatedBroker(settings, day, clock, guard, exits ?? new ProtectiveExit(), expiry, flatten);
         clock.AdvanceTo(decision);
-        var samples = SelectEntries(settings, day, clock, strategy ?? new OpeningRangeBreakoutStrategy(), broker);
+        var samples = day.Intraday
+            ? day.Openings.ToDictionary(s => s.Symbol)
+            : SelectEntries(settings, day, clock, strategy ?? new OpeningRangeBreakoutStrategy(), broker);
         broker.Observe();
 
         foreach (var quote in broker.Replay())
@@ -87,9 +123,9 @@ public static class SyntheticSession
             var time = clock.OpenUtc.AddSeconds(quote.SecondsFromOpen);
             if (time < clock.NowUtc || time >= clock.CloseUtc ||
                 !samples.TryGetValue(quote.Symbol, out var sample) || quote.PriceUsd <= 0 ||
-                quote.PriceUsd % sample.TickUsd != 0)
+                (!day.RawObservations && quote.PriceUsd % sample.TickUsd != 0))
                 throw new ArgumentException("Transaction synthétique invalide ou hors séquence.");
-            if (time >= expiry) broker.Expire();
+            if (!day.Intraday && time >= expiry) broker.Expire();
             clock.AdvanceTo(time);
             broker.Process(quote, sample);
         }
@@ -97,9 +133,13 @@ public static class SyntheticSession
         return broker.Finish();
     }
 
-    private static Dictionary<string, SyntheticOpeningData> SelectEntries(OpeningRangeBreakoutSettings settings, SyntheticDay day,
-        SessionClock clock, IOpeningStrategy strategy, SimulatedBroker broker)
-    {
+    private static Dictionary<string, SyntheticOpeningData> SelectEntries(
+        OpeningRangeBreakoutSettings settings,
+        SyntheticDay day,
+        SessionClock clock,
+        IOpeningStrategy strategy,
+        SimulatedBroker broker
+    ) {
         var decision = clock.NowUtc;
         var samples = new Dictionary<string, SyntheticOpeningData>(StringComparer.Ordinal);
         var signals = new List<EntrySignal>();
@@ -108,16 +148,21 @@ public static class SyntheticSession
             ArgumentNullException.ThrowIfNull(sample);
             var instrument = new Instrument(sample.Symbol, "XNAS", "USD", sample.TickUsd);
             if (sample.Symbol != instrument.Symbol || !samples.TryAdd(sample.Symbol, sample) ||
-                sample.High % sample.TickUsd != 0 || sample.DelaySeconds < 0)
+                (!day.RawObservations && sample.High % sample.TickUsd != 0) || sample.DelaySeconds < 0)
                 throw new ArgumentException("Symbole, échelon ou délai incorrect.");
             var candle = new Candle(instrument, clock.OpenUtc, decision, decision.AddSeconds(sample.DelaySeconds),
                 sample.Open, sample.High, sample.Low, sample.Close, sample.Volume);
-            var signal = strategy.Evaluate(settings, candle,
-                new OpeningStatistics(sample.MeanOpeningVolume, sample.MeanDailyVolume, sample.AtrUsd), clock.NowUtc);
-            if (signal != null) signals.Add(signal);
+            var history = new OpeningStatistics(sample.MeanOpeningVolume, sample.MeanDailyVolume, sample.AtrUsd);
+            var outcome = strategy.EvaluateDecision(settings, candle, history, decision);
+            if (outcome.Signal != null)
+                signals.Add(outcome.Signal);
             else
                 broker.Record(new SessionEvent(decision, sample.Symbol,
-                    candle.IsAvailableAt(decision) ? "Filtered" : "Late"));
+                    candle.IsAvailableAt(decision) ? "Filtered" : "Late")
+                {
+                    Reasons = outcome.Reasons,
+                    Indicators = outcome.Indicators
+                });
         }
 
         foreach (var signal in signals.OrderByDescending(s => s.RelativeVolume)

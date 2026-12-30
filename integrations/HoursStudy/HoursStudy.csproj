@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
+    <ProjectReference Include="../../src/QuantForge.Backtesting/QuantForge.Backtesting.csproj" />
+    <ProjectReference Include="../../src/QuantForge.Infrastructure/QuantForge.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

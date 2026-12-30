@@ -1,8 +1,11 @@
 **/bin/
 **/obj/
+**/TestResults/
 .vs/
 .cli/
 data/
 results/
 *.user
 .env
+.env.*
+!.env.example

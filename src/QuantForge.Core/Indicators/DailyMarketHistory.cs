@@ -1,4 +1,4 @@
-namespace QuantForge.Core;
+namespace QuantForge.Core.Indicators;
 
 /// <summary>Une instance par instrument et durée d’ouverture. Ajouter les séances une fois terminées.</summary>
 public sealed class DailyMarketHistory
@@ -19,11 +19,19 @@ public sealed class DailyMarketHistory
     public decimal MeanOpeningVolume => ReadyValue(_openingSum) / _period;
     public decimal MeanDailyVolume => ReadyValue(_dailySum) / _period;
 
-    private decimal ReadyValue(decimal value) => IsReady ? value :
-        throw new InvalidOperationException("Historique quotidien insuffisant.");
-
-    public void Add(DateOnly date, decimal high, decimal low, decimal close, long volume, long openingVolume)
+    private decimal ReadyValue(decimal value)
     {
+        return IsReady ? value : throw new InvalidOperationException("Historique quotidien insuffisant.");
+    }
+
+    public void Add(
+        DateOnly date,
+        decimal high,
+        decimal low,
+        decimal close,
+        long volume,
+        long openingVolume
+    ) {
         if (_lastDate.HasValue && date <= _lastDate.Value)
             throw new ArgumentException("Les dates doivent être strictement croissantes.", nameof(date));
         if (low <= 0 || close < low || close > high)

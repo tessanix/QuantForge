@@ -1,0 +1,9 @@
+# Vague 9 — protocole avant essais
+
+Conserver le témoin ORB V1 de 2023 inchangé. Comparer séparément les deux familles acheteuses sur les dix mêmes titres, avec capital, ATR quotidien, limites de risque, règlement, coûts et sorties de référence. Ne pas mélanger les portefeuilles. Ne pas utiliser 2026. Aucune entrée hors séance régulière.
+
+- VWAP cumulé sur le prix typique HLC3. Retour haussier au-dessus de la bande basse sous le VWAP. Distances de 0,50 %, 0,25 % et 0,75 %.
+- Repli en tendance EMA 9 au-dessus de l'EMA 20 et reprise au-dessus du VWAP. Variantes de franchissement EMA 9, EMA 20 et EMA 9 avec volume croissant.
+- Trois déclinaisons de chaque famille entre 10 h et 15 h 30. Pour la variante 0 seulement, étudier aussi trois fenêtres séparées de 10 h à 11 h 30, de 11 h 30 à 14 h et de 14 h à 15 h 30. Chaque fenêtre est un rejeu distinct, non additionnable. Horaires de New York, début inclus, fin exclue. Les indicateurs commencent à 9 h 30. Le premier échange de la minute suivante sert à l'exécution après clôture du signal, sans latence supplémentaire. Aucune entrée à partir de cinq minutes avant la clôture, même anticipée.
+- Prix d'ouverture supérieur à 5 USD, volume moyen quotidien au moins un million et ATR supérieur à 0,50 USD. Les filtres directionnel et RVOL du témoin restent propres à ORB. Une tentative par titre, au plus trois candidats par séance. Les nouvelles familles prennent les premiers signaux chronologiques. En cas de simultanéité, priorité au volume relatif des cinq minutes initiales puis au symbole. Un refus consomme une place. ORB garde son classement à 9 h 35.
+- Mesure principale en USD nets, avec brut, frais, espérance, nombre de transactions, drawdown et date de suspension. Une suspension persistante rend les totaux annuels difficiles à comparer. Une hypothèse positive sans suspension nécessiterait une validation sur une période distincte. Ne pas choisir un réglage pour le réel sur ces essais exploratoires.

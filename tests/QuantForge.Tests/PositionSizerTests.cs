@@ -1,4 +1,5 @@
 using QuantForge.Core;
+using QuantForge.Core.Strategies;
 using Xunit;
 
 namespace QuantForge.Tests;

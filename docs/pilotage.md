@@ -5,7 +5,7 @@ Le propriétaire définit objectifs et contraintes. La conversation principale c
 ## Objectif et périmètre
 Construire le week-end une plateforme de recherche locale pour un développeur basé à Paris. Cible à terme de moins de 3 h de maintenance par semaine. Budget de services de 50 à 100 €/mois maximum. Capital envisagé de 2 000 €. Les 1 000 €/mois souhaités à terme restent une ambition sans rendement démontré.
 
-Premier scénario de recherche : actions ordinaires américaines, achat seul, sans levier, sorties en séance. IBKR cash envisagé. Les limites expérimentales figurent dans le [protocole](recherche-strategies-intraday.md). Voir aussi les [comparaisons ORB](comparaison-orb.md). Aucun test sur données réelles à ce stade.
+Premier scénario de recherche : actions ordinaires américaines, achat seul, sans levier, sorties en séance. IBKR cash envisagé. Les limites expérimentales figurent dans le [protocole](recherche-strategies-intraday.md). Voir aussi les [comparaisons ORB](comparaison-orb.md). Premier pilote historique AAPL de mars 2023 vérifié, sans transaction. Voir le suivi de la vague 6.
 
 ## Décisions d'architecture
 | Décision | Motif et conséquence |
@@ -31,3 +31,13 @@ Premier scénario de recherche : actions ordinaires américaines, achat seul, sa
 Consulter le [suivi des travaux](sprint-01.md) avant de reprendre une tâche.
 ## ADR-011 · Option C
 Le moteur spécialisé reste propriétaire. LEAN intervient comme contrôle indépendant hors solution. La décision sur le courtier réel reste ouverte. Conserver une seule autorité sur les réservations et le solde de chaque simulation.
+
+## Vague 7 — état de référence
+Le portefeuille ORB V1 a été rejoué sur dix actions en 2023. Voir [le bilan](sprint-01.md). Les paramètres restent inchangés. Aucun ordre réel. Conserver 2026 pour la validation hors échantillon. Le suivi annuel des décisions utilise des prix bruts, un règlement T+2 et une suspension persistante au seuil de drawdown intrajournalier.
+
+## Vague 8 — décision de recherche
+Maintenir ORB V1 comme témoin. Aucune variante retenue pour le réel. [Protocole](protocole-08.md) et [bilan](sprint-01.md). Les signaux vendeurs restent dans une étude séparée. Les prix de sortie simulés, les coûts unitaires et la composition des transactions après suspension conditionnent les résultats. Conserver 2026 hors échantillon.
+
+## Vague 9 — diversification
+
+Comparer les familles isolément. Aucune variante retenue. Les deux nouveaux indicateurs minute sont dans Core/Strategies. IntradayPlan associe le nom et la variante à une fonction Observe, puis calcule le premier instant admissible à partir de bougies terminées. SimulatedBroker classe les signaux simultanés et applique la capacité quotidienne au fil de la séance. Les coûts, risques, sorties et règlements restent communs. Inutile de dupliquer le moteur par stratégie. [Protocole](protocole-09.md) et [résultats](sprint-01.md). Préserver 2026.

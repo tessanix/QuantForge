@@ -7,24 +7,30 @@ namespace QuantForge.Core;
 // A lock blocks new entries only. Protective exits must remain available.
 public sealed class LossLimitMonitor
 {
-    private readonly decimal dailyUsd, weeklyUsd, drawdown;
-    private decimal peak, dayOpen, weekOpen;
-    private DateOnly? session;
-    private bool dayLocked, weekLocked, reviewRequired;
+    private readonly decimal _dailyUsd, _weeklyUsd, _drawdown;
+    private bool _dayLocked, _weekLocked, _reviewRequired;
+    private decimal _peak, _dayOpen, _weekOpen;
+    private DateOnly? _session;
 
-    public LossLimitMonitor(decimal initialUsd, decimal usdPerEur, decimal dailyLossEur,
-        decimal weeklyLossEur, decimal drawdownFraction)
-    {
+    public decimal PeakUsd => _peak;
+
+    public LossLimitMonitor(
+        decimal initialUsd,
+        decimal usdPerEur,
+        decimal dailyLossEur,
+        decimal weeklyLossEur,
+        decimal drawdownFraction
+    ) {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(initialUsd);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(usdPerEur);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dailyLossEur);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(weeklyLossEur);
         if (drawdownFraction is <= 0m or > 1m)
             throw new ArgumentOutOfRangeException(nameof(drawdownFraction));
-        dailyUsd = dailyLossEur * usdPerEur;
-        weeklyUsd = weeklyLossEur * usdPerEur;
-        drawdown = drawdownFraction;
-        peak = initialUsd;
+        _dailyUsd = dailyLossEur * usdPerEur;
+        _weeklyUsd = weeklyLossEur * usdPerEur;
+        _drawdown = drawdownFraction;
+        _peak = initialUsd;
     }
 
     private static (int Year, int Week) Week(DateOnly date)
@@ -35,30 +41,33 @@ public sealed class LossLimitMonitor
 
     public void BeginDay(DateOnly date, decimal equityUsd)
     {
-        if (session is { } current && date < current)
+        if (_session is { } current && date < current)
             throw new ArgumentException("Séance antérieure à la séance courante.", nameof(date));
-        if (session is null || Week(session.Value) != Week(date))
+        if (_session is null || Week(_session.Value) != Week(date))
         {
-            weekOpen = equityUsd;
-            weekLocked = false;
+            _weekOpen = equityUsd;
+            _weekLocked = false;
         }
-        if (session != date)
+
+        if (_session != date)
         {
-            session = date;
-            dayOpen = equityUsd;
-            dayLocked = false;
+            _session = date;
+            _dayOpen = equityUsd;
+            _dayLocked = false;
         }
+
         Observe(equityUsd);
     }
 
     public string? Observe(decimal equityUsd)
     {
-        if (session is null) throw new InvalidOperationException("Ouvrir une séance avant observation.");
-        peak = Math.Max(peak, equityUsd);
-        reviewRequired |= equityUsd <= peak * (1m - drawdown);
-        weekLocked |= equityUsd <= weekOpen - weeklyUsd;
-        dayLocked |= equityUsd <= dayOpen - dailyUsd;
-        return reviewRequired ? "DrawdownLimit" : weekLocked ? "WeeklyLossLimit" :
-            dayLocked ? "DailyLossLimit" : null;
+        if (_session is null) throw new InvalidOperationException("Ouvrir une séance avant observation.");
+        _peak = Math.Max(_peak, equityUsd);
+        _reviewRequired |= equityUsd <= _peak * (1m - _drawdown);
+        _weekLocked |= equityUsd <= _weekOpen - _weeklyUsd;
+        _dayLocked |= equityUsd <= _dayOpen - _dailyUsd;
+        return _reviewRequired ? "DrawdownLimit" :
+            _weekLocked ? "WeeklyLossLimit" :
+            _dayLocked ? "DailyLossLimit" : null;
     }
 }

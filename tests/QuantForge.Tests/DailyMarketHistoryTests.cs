@@ -1,3 +1,4 @@
+using QuantForge.Core.Indicators;
 using QuantForge.Core;
 using Xunit;
 
@@ -50,7 +51,7 @@ public sealed class DailyHistoryTests
         var h = new DailyMarketHistory(2);
         h.Add(First, 10, 9, 9, long.MaxValue, long.MaxValue);
         h.Add(First.AddDays(3), 10, 9, 9, long.MaxValue, long.MaxValue);
-        Assert.Equal((decimal)long.MaxValue, h.MeanDailyVolume);
-        Assert.Equal((decimal)long.MaxValue, h.MeanOpeningVolume);
+        Assert.Equal(long.MaxValue, h.MeanDailyVolume);
+        Assert.Equal(long.MaxValue, h.MeanOpeningVolume);
     }
 }

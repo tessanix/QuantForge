@@ -7,12 +7,19 @@ Le coordinateur fixe les contrats, attribue des fichiers distincts et vérifie l
 
 | Rôle à activer à la demande | Responsabilité |
 |---|---|
+| coordinator | Contrats entre chantiers, arbitrage, intégration, livraison et suivi documentaire |
+| execution_engineer | Ordres simulés, stops, gaps, glissement et rapprochement des exécutions |
+| data_validation | Contrôle indépendant du calendrier, couverture, empreintes et absence de fuite temporelle |
+| lean_validation | Comparaison indépendante avec LEAN, écarts et limites de la référence |
+| risk_review | Seconde lecture indépendante des réservations, règlements et pertes maximales |
 | dotnet_engineer | Modèles, stratégies, tests unitaires associés |
 | risk_engineer | Audit indépendant, dimensionnement et plafonds |
 | data_engineer | Sources, licence, disponibilité temporelle et qualité |
 | quant_researcher | Hypothèses, témoins, validation hors échantillon |
 | qa_engineer | Cas limites, tests de régression et rejeu |
 | code_reviewer | Revue en lecture seule, constats avec gravité et fichier |
+
+Les noms de mission sont temporaires. Rattacher chaque mission à un rôle de ce tableau. Pour la vague 7, data7 relève de data_engineer, decisions7 de dotnet_engineer, execution7 de execution_engineer et la coordination prend en charge le rejeu multi-actions. Les missions de revue restent distinctes de la mise en œuvre.
 
 ## Contrat de livraison
 - .NET 10, C# 14, nullable actif. Core reste indépendant de LEAN et du courtier. Respecter les décisions de docs/pilotage.md.
@@ -23,3 +30,6 @@ Le coordinateur fixe les contrats, attribue des fichiers distincts et vérifie l
 
 ## Lisibilité
 Conserver une orchestration explicite. Nommer les objets selon leur usage métier. Introduire une interface pour une variante concrète ou une frontière externe. Documenter les hypothèses financières. Le format CSV reste dans Infrastructure et LEAN hors de la solution principale.
+
+## Conventions C# et revue
+Lire docs/conventions-csharp.md. Le rôle code_reviewer contrôle indépendamment les signatures et le nommage sur les fichiers modifiés et relève les écarts avec leurs emplacements. Le coordinateur vérifie les corrections et les tests.
