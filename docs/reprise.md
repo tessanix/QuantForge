@@ -1,0 +1,29 @@
+# Reprise QuantForge
+
+## Prise en main
+
+Répertoire : `C:\Users\tessa\Codes\QuantForge`. Lire `AGENTS.md`, [README](../README.md), [pilotage](pilotage.md), [conventions C#](conventions-csharp.md), puis la fiche de la tâche et les dernières entrées du [journal](sprint-01.md). Les échanges et la documentation sont en français, les noms de code en anglais. Le projet utilise .NET 10 et C# 14 ; Core reste indépendant de LEAN et du courtier. Conserver les changements locaux et utiliser CRLF sur Windows.
+
+Avant toute intervention, examiner `git status --short`, les fichiers non suivis et les exclusions. Préserver `data/`, `results/`, secrets, sources externes et rapports locaux : ils ne sont pas inclus dans Git. Le commit ne contient donc pas l’ensemble des données et rapports nécessaires aux rejeux. Ne pas écraser une sortie locale ; les manifestes et leurs configurations sont à conserver ensemble. L’archive Julia `D:\Codes\Backtest_Trading_julia` est une source historique en lecture seule ; ne pas lancer ses notebooks ni ses backtests.
+
+## Objectif et décisions
+
+L’utilisateur vise à terme des gains récurrents ; son capital envisagé est d’environ 2 000 EUR. Le choix du marché et du courtier reste ouvert. Aucune stratégie n’est autorisée pour le réel et aucun compte réel ne doit être connecté. Distinguer proposition, test synthétique, résultat historique exploratoire et validation prospective. Les données jusqu’en 2025 ont déjà participé à la recherche ; réserver 2026 à une éventuelle évaluation finale et ne pas qualifier une période d’indépendante sans audit.
+
+Le moteur dédié reste propriétaire, LEAN est une référence de comparaison isolée. Signaux, réservations, exécutions et contrôles de risque sont séparés. Les stops et plafonds ne garantissent pas la perte maximale. La désactivation explicite `drawdownLimitEnabled=false` supprime uniquement le verrou de drawdown : les autres limites restent actives si elles sont configurées ; l’absence de moniteur est un cas différent. Les frais, marges et glissements des simulations sont hypothétiques.
+
+## Résultats et statut au passage de relais
+
+- **ORB actions** : témoin quotidien 2023 −75,34 USD ; variante hebdomadaire −37,84 USD et variante de sortie inspirée d’Ichimoku −106,01 USD, sous hypothèses documentées. Ces pistes ont été mises de côté. Voir [fréquence](resultats-orb-frequence-2023.md) et [protection](resultats-orb-protection-2023.md).
+- **Ichimoku ES 53** : témoin exploratoire positif, mais sur 50 000 USD fictifs, prix ES utilisés comme proxy MES et échéance inconnue ; coûts, interruptions, calendrier et roulements limitent fortement l’interprétation. Les autres paramètres ont été choisis après de nombreux essais. Voir [décision](decision-recherche-ichimoku-es53.md) et [audit Julia](audit-julia-10.md).
+- **ICT causal** : reconstruction séparée du code Julia, qui contenait une fuite de données futures et un ATR erroné. Agrégations, signaux, broker futures, contrôle du risque et commande `ict-replay` sont raccordés pour des diagnostics ESH3 et ESM3 avec calendriers hypothétiques. Les statuts sont contrôlés rétrospectivement sous hypothèse de couverture ; la disponibilité à la clôture et les fills MES à partir de prix ES restent hypothétiques.
+- **ICT, budget 22 USD** : sur cinq séances ESH3 après amorçage, 74 signaux répétés refusés, aucune transaction ; aucun effet du verrou mesurable. Voir [bilan](resultats-ict-pilote-esh3.md).
+- **ICT, budget assoupli 55 USD** : à capital fictif inchangé de 2 200 USD, seuils journaliers/hebdomadaires 110/220 USD, marge MES 1 000 USD, frais aller-retour 1 USD et glissement de sortie un tick. Ce scénario postérieur aux premiers résultats est risqué et non prescriptif. ESH3 : une transaction, +6,50 USD nets, sans effet du verrou. ESM3, sur neuf séances après amorçage : verrou activé, une transaction, −29,75 USD et drawdown observé 131,25 USD ; verrou désactivé, cinq transactions, +37,50 USD et drawdown observé 154,75 USD. Les comptes ont été réinitialisés séparément : ne pas additionner leurs résultats. Voir [ESH3](resultats-ict-risque-assoupli-v1.md) et [ESM3](resultats-ict-esm3-risque55-v1.md).
+
+Le verrou ESM3 s’est déclenché depuis un sommet de valeur incluant les gains latents, frais et glissement projetés ; il bloque les nouvelles entrées sans fermer la position. La surveillance aux ouvertures, sorties et clôtures M1 peut manquer des extrêmes intraminute. Ces blocs très courts, sélectionnés sur la qualité des données après d’autres recherches, ne prouvent ni rentabilité ni supériorité d’un réglage de risque.
+
+## Suite envisagée et vérifications
+
+Priorité proposée : élargir prudemment le diagnostic ICT à davantage de séances et d’échéances avec protocoles préalables, contrôle des données, calendrier et roulements explicites, frais et marges distincts, et comparaison témoin activé/désactivé. Ne jamais fabriquer de bougie, effacer un engagement pour contourner une lacune, ni présenter un préfixe interrompu comme un historique complet. Les statuts rétrospectifs et la provenance locale ne prouvent pas les droits, la disponibilité ex ante ni le remplissage réel ; ne pas fusionner des comptes réinitialisés comme une série continue. Les critères financiers finaux et le courtier restent à déterminer.
+
+La dernière validation documentée après la généralisation ESM3 est : `dotnet build QuantForge.slnx -m:1`, `dotnet test QuantForge.slnx -m:1 --no-build` : 502 tests réussis, et les deux exemples `validate` / `size` du README exécutés. Refaire les vérifications adaptées à tout changement et distinguer les résultats de l’état effectif du code et des fichiers locaux. Coordonner des sous-agents sur des périmètres distincts et obtenir une revue indépendante selon `AGENTS.md`.

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace QuantForge.Core;
+namespace QuantForge.Core.Risk;
 
 // Feed observations in chronological order, including unrealized P&L and costs.
 // Session dates use exchange local time. No external deposits or withdrawals.
@@ -8,6 +8,7 @@ namespace QuantForge.Core;
 public sealed class LossLimitMonitor
 {
     private readonly decimal _dailyUsd, _weeklyUsd, _drawdown;
+    private readonly bool _drawdownLimitEnabled;
     private bool _dayLocked, _weekLocked, _reviewRequired;
     private decimal _peak, _dayOpen, _weekOpen;
     private DateOnly? _session;
@@ -19,7 +20,8 @@ public sealed class LossLimitMonitor
         decimal usdPerEur,
         decimal dailyLossEur,
         decimal weeklyLossEur,
-        decimal drawdownFraction
+        decimal drawdownFraction,
+        bool drawdownLimitEnabled = true
     ) {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(initialUsd);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(usdPerEur);
@@ -30,6 +32,7 @@ public sealed class LossLimitMonitor
         _dailyUsd = dailyLossEur * usdPerEur;
         _weeklyUsd = weeklyLossEur * usdPerEur;
         _drawdown = drawdownFraction;
+        _drawdownLimitEnabled = drawdownLimitEnabled;
         _peak = initialUsd;
     }
 
@@ -63,7 +66,7 @@ public sealed class LossLimitMonitor
     {
         if (_session is null) throw new InvalidOperationException("Ouvrir une séance avant observation.");
         _peak = Math.Max(_peak, equityUsd);
-        _reviewRequired |= equityUsd <= _peak * (1m - _drawdown);
+        _reviewRequired |= _drawdownLimitEnabled && equityUsd <= _peak * (1m - _drawdown);
         _weekLocked |= equityUsd <= _weekOpen - _weeklyUsd;
         _dayLocked |= equityUsd <= _dayOpen - _dailyUsd;
         return _reviewRequired ? "DrawdownLimit" :

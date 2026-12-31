@@ -34,11 +34,29 @@ internal sealed class SimulatedPosition(decimal entryUsd, SizingResult size, Dat
     public decimal Mark { get; private set; } = entryUsd;
     public decimal Mfe { get; private set; }
     public decimal Mae { get; private set; }
+    private bool _nearStop;
+    private bool _protectionRaised;
+
+    public void ObserveCompletedLow(decimal low)
+    {
+        if (low < Entry - 0.75m * InitialDistanceUsd) _nearStop = true;
+    }
+
+    public bool RaiseNearStopProtection(decimal tick)
+    {
+        if (!_nearStop || _protectionRaised || Mark < Entry + 0.20m * InitialDistanceUsd) return false;
+        _protectionRaised = true;
+        var candidate = decimal.Floor((Entry + 0.20m * InitialDistanceUsd) / tick) * tick;
+        if (candidate <= ActiveStopUsd) return false;
+        ActiveStopUsd = candidate;
+        return true;
+    }
 
     public string? AdditionalExit(string mode, DateTimeOffset now) => mode switch
     {
         "Time60" when now >= Opened.AddMinutes(60) => "Time60",
         "Target2R" when Mark >= Entry + 2 * InitialDistanceUsd => "Target2R",
+        "NearStopTarget1R" when Mark >= Entry + InitialDistanceUsd => "Target1R",
         _ => null
     };
 

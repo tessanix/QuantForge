@@ -1,0 +1,5 @@
+[
+  {"openUtc":"2023-01-17T23:00:00Z","closeUtc":"2023-01-18T22:00:00Z","liquidationBarStartUtc":"2023-01-18T20:40:00Z"},
+  {"openUtc":"2023-01-18T23:00:00Z","closeUtc":"2023-01-19T22:00:00Z","liquidationBarStartUtc":"2023-01-19T20:40:00Z"},
+  {"openUtc":"2023-01-19T23:00:00Z","closeUtc":"2023-01-20T22:00:00Z","liquidationBarStartUtc":"2023-01-20T20:40:00Z"}
+]

@@ -115,6 +115,20 @@ public sealed class AnnualReplayTests
         Assert.Throws<ArgumentException>(() => (_settings with { TriggerTicks = 0 }).Validate());
     }
 
+    [Fact]
+    public void DisabledDrawdownSwitchIsAppliedToOrbPortfolio()
+    {
+        var options = _options with { FixedRoundTripUsd = 1, DrawdownFraction = 0.001m };
+        var universe = new HistoricalUniverse(["AAA"], 10, 10);
+        var enabled = HistoricalReplay.Run2023(_settings, options, universe, Month);
+        var disabled = HistoricalReplay.Run2023(_settings,
+            options with { DrawdownLimitEnabled = false }, universe, Month);
+        Assert.Contains(enabled.Sessions.SelectMany(s => s.Events), e => e.Detail == "DrawdownLimit");
+        Assert.DoesNotContain(disabled.Sessions.SelectMany(s => s.Events), e => e.Detail == "DrawdownLimit");
+        Assert.Empty(enabled.Sessions[1].Trades);
+        Assert.NotEmpty(disabled.Sessions.Skip(1).SelectMany(s => s.Trades));
+    }
+
     private static IEnumerable<HistoricalMinuteBar> Month(string symbol, int month)
     {
         foreach (var date in UsEquities2023.Sessions(month))

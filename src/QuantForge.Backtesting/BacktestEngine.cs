@@ -1,6 +1,7 @@
 using QuantForge.Core;
 using QuantForge.Core.Indicators;
 using QuantForge.Core.Market;
+using QuantForge.Core.Risk;
 using QuantForge.Core.Strategies;
 
 namespace QuantForge.Backtesting;
@@ -17,6 +18,8 @@ public sealed record BacktestOptions(
     public decimal SlippageBps { get; init; }
     public string StopFill { get; init; } = "MinuteLow";
     public string ExitMode { get; init; } = "Close";
+    public bool DrawdownLimitEnabled { get; init; } = true;
+    public bool FirstSessionOfWeekOnly { get; init; }
 }
 
 public sealed record BacktestReport(
@@ -50,20 +53,29 @@ public static class BacktestEngine
         if (options.InitialUsd <= 0 || options.SlippageBps is < 0 or >= 10000)
             throw new ArgumentException("Capital ou glissement invalide.");
         if (options.StopFill is not ("MinuteLow" or "StopPrice") ||
-            options.ExitMode is not ("Close" or "Time60" or "Trailing" or "Target2R"))
+            options.ExitMode is not ("Close" or "Time60" or "Trailing" or "Target2R" or "NearStopTarget1R"))
             throw new ArgumentException("Mode de sortie ou exécution du stop inconnu.");
+        if (options.ExitMode == "NearStopTarget1R" && options.StopFill != "MinuteLow")
+            throw new ArgumentException("Cette variante exige le stop MinuteLow.");
         var settlement = fixedSchedule is null ? new SettlementLedger() : null;
         if (fixedSchedule is { } fixedDay)
             ValidateSchedule(settings, fixedDay);
         var equity = options.InitialUsd;
 
         var guard = new LossLimitMonitor(equity, options.UsdPerEur, options.DailyLossEur,
-            options.WeeklyLossEur, options.DrawdownFraction);
+            options.WeeklyLossEur, options.DrawdownFraction, options.DrawdownLimitEnabled);
         var history = new Dictionary<string, DailyMarketHistory>(StringComparer.Ordinal);
         var sessions = new List<SessionReport>();
         var rows = source.ToArray();
         if (rows.Zip(rows.Skip(1)).Any(p => p.First.Date > p.Second.Date))
             throw new ArgumentException("Les séances doivent être chronologiques.");
+        HashSet<DateOnly>? weeklyEntries = null;
+        if (options.FirstSessionOfWeekOnly)
+        {
+            if (fixedSchedule != null || plan != null)
+                throw new ArgumentException("Le filtre hebdomadaire exige le calendrier 2023 et la stratégie ORB.");
+            weeklyEntries = WeeklyEntryCalendar.Validate(rows.Select(r => r.Date));
+        }
         var count = 0;
         foreach (var group in rows.GroupBy(r => r.Date))
         {
@@ -101,7 +113,8 @@ public static class BacktestEngine
                     StopFill = options.StopFill,
                     ExitMode = options.ExitMode,
                     RawObservations = settlement != null,
-                    PendingSettlementUsd = pending
+                    PendingSettlementUsd = pending,
+                    AllowEntries = weeklyEntries is null || weeklyEntries.Contains(group.Key)
                 };
                 guard.BeginDay(group.Key, equity);
                 var report = SyntheticSession.Run(settings, scenario, guard);

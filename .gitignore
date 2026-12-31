@@ -9,3 +9,9 @@ results/
 .env
 .env.*
 !.env.example
+
+# Secrets locaux et certificats privés
+*.pfx
+*.p12
+*.key
+*.pem

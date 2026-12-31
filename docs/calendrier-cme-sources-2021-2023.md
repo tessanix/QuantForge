@@ -1,0 +1,13 @@
+# Recoupement ciblé des exceptions CME 2021 et 2023
+
+Ce contrôle ne certifie ni le calendrier annuel ni l'exhaustivité des flux. Les observations proviennent du candidat rétrospectif `data/cme-sessions-status-candidate.json`, reconstruit avec les horodatages d'événement des statuts Databento GLBX.MDP3. Les horaires ci-dessous sont en UTC. Les états reçus historiquement ne constituent pas une preuve que le calendrier était connu avant l'ouverture de séance.
+
+| Événement | Source indépendante | Observations de statut et comparaison |
+| --- | --- | --- |
+| Good Friday 2021 | [CME Clearing, avis du 5 mars 2021](https://www.cmegroup.com/tools-information/holiday-calendar/files/2021-good-friday-advisory.pdf), confirme la date et une séance Equity abrégée, sans permettre ici de confirmer l'heure exacte de clôture. | ESM1 ouvre le 1er avril à 22:00 et ferme le 2 avril à 13:15. Heure et date de transaction non vérifiées indépendamment dans ce contrôle. |
+| Good Friday 2023 | [CME, horaires Good Friday](https://www.cmegroup.com/files/good-friday.pdf) : ouverture Equity le 6 avril à 17:00 heure de Chicago, clôture le 7 avril à 08:15, date de transaction du 7 avril. | ESM3 ouvre le 6 avril à 22:00 et ferme le 7 avril à 13:15, ce qui concorde après conversion CDT. La date de publication du document CME n'est pas établie ici. |
+| Memorial Day 2023 | [CME, horaires Memorial Day](https://www.cmegroup.com/trading-hours/files/memorial-day-2023.pdf) : ouverture Equity le 28 mai à 17:00 heure de Chicago, pause le 29 mai de 12:00 à 17:00 et clôture le 30 mai à 16:00 ; date de transaction du 30 mai. | ESM3 ouvre le 28 mai à 22:00, s'interrompt le 29 mai de 17:00 à 22:00 et ferme le 30 mai à 21:00, ce qui concorde après conversion CDT. La date de publication du document CME n'est pas établie ici. |
+
+Les horaires de compensation ne doivent pas être assimilés aux horaires de négociation. Les dates de transaction et disponibilités ex ante restent non établies en dehors des éléments explicitement mentionnés. En particulier, les pauses intraminutes, les bougies chevauchant les transitions, les minutes sans bougie et les autres exceptions exigent un contrôle séparé. Le ZIP CME historique 2021 a renvoyé HTTP 403 et n'a pas été contourné.
+
+Complément ultérieur : l'avis CME Clearing du 5 mars 2021 indique la date de transaction du 2 avril pour Good Friday 2021 ; une source secondaire corrobore la clôture ES à 08:15 Chicago. L'avis CME du 21 juin 2021 documente aussi la suppression d'une pause quotidienne ES/MES à partir de la date de transaction du 28 juin. Voir [l'inventaire détaillé](dates-cme-recherche.md) pour les sources et les limites ; ces ajouts ne vérifient pas l'ensemble du calendrier.

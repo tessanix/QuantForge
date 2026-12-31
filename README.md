@@ -1,8 +1,8 @@
 # QuantForge
 
-Application console de recherche ORB en .NET 10 et C# 14. Aucun accès courtier ni ordre réel. Backtest multi-séances disponible sur historique synthétique.
+Plateforme locale de recherche en .NET 10 et C# 14 : stratégies ORB et Ichimoku, simulations synthétiques et rejeux historiques exploratoires. L'application peut lire des données de marché, mais ne connecte aucun compte de courtage et n'envoie aucun ordre réel. Les données, hypothèses et limites de chaque expérience sont documentées séparément.
 
-[Pilotage](docs/pilotage.md) · [Sprint 1](docs/sprint-01.md) · [Instructions des agents](AGENTS.md)
+[Documentation](docs/README.md) · [Reprise](docs/reprise.md) · [Pilotage](docs/pilotage.md) · [Sprint 1](docs/sprint-01.md) · [Instructions des agents](AGENTS.md)
 
 ## Démarrage
 
@@ -128,3 +128,80 @@ dotnet test integrations/HoursStudy/Tests
 Ouvrir results/families-2023.html pour les courbes et le tableau. Le journal complet est dans results/families-2023.json. Le rapport contient un témoin ORB (plan nul), puis un portefeuille indépendant par ligne du tableau JSON configs/strategies-2023.json. Les champs plan.strategy et plan.variant identifient la règle utilisée. Le champ report.strategy conserve les paramètres de référence partagés avec le moteur historique. Les paramètres propres au breakout et à son filtre RVOL ne s’appliquent qu’au témoin. Pour une autre sélection d’essais, fournir -Plans et -Name. Les horaires entryStart et entryEnd sont exprimés à New York au format HH:mm:ss, sur une minute entière, fin exclue. Les indicateurs commencent à 9 h 30. Les entrées s’arrêtent au plus tard cinq minutes avant la clôture.
 
 Voir [protocole](docs/protocole-09.md), [VWAP](docs/vwap-09.md), [repli en tendance](docs/pullback-09.md) et [horaires](docs/hours-09.md). Le programme HoursStudy fonctionne séparément. Aucun ordre hors séance. Fichiers de données et rapports générés ignorés par Git.
+
+## Rejeu Ichimoku synthétique
+
+La commande « dotnet run --project src/QuantForge.Console -- ichimoku-replay configs/ichimoku-synthetic.json <minutes.json> » produit un rapport JSON. Chaque minute doit fournir le calendrier et la séance précédente sous la forme IchimokuReplayMinute. Voir docs/strategies-julia-10.md et le suivi de la vague 10. Les coûts de cette configuration sont hypothétiques.
+
+## CSV ES et échéances explicites
+
+La commande suivante prend un CSV limité exactement aux séances fournies, un calendrier de séances et un manifeste d’échéances. Elle suppose les dates du CSV en UTC au début de la minute. Le calendrier et le manifeste doivent provenir de sources contrôlées indépendamment.
+
+    dotnet run --project src/QuantForge.Console -- ichimoku-csv configs/ichimoku-synthetic.json <es.csv> <seances.json> <echeances.json>
+
+Les séances JSON portent openUtc, closeUtc et liquidationBarStartUtc, en UTC, fin exclue. Les segments portent contractId, startUtc, endUtc et knownAtUtc, en UTC. Les segments sont contigus, connus au plus tard au début et couvrent les minutes. Au moins deux séances complètes sont exigées. Une minute manquante ou hors calendrier interrompt le rejeu. La disponibilité est supposée à la fin de chaque minute.
+
+Les commandes Ichimoku à fichiers acceptent en fin d'arguments `--manifest <nouveau-fichier.json>`. Le manifeste enregistre les empreintes des fichiers identifiés, des binaires chargés et des octets de sortie, ainsi que le mode et le runtime. Il refuse d'écraser un fichier existant. Il ne capture pas automatiquement l'identité Git ni le protocole et ne prouve ni l'authenticité des données ni l'absence de modification transitoire ; compléter ces informations pour une expérience reproductible.
+
+Les expériences ORB `simulate`, `backtest`, `replay-march-2023`, `replay-2023`, `study-2023` et `compare-2023` acceptent en fin d'arguments `--manifest <nouveau-fichier.json> --protocol <protocole.md>`. Ce suffixe est aussi utilisable pour les commandes Ichimoku à fichiers. Il ajoute le protocole explicite et une identité des sources locales, y compris les fichiers non suivis, aux empreintes des binaires et des entrées. L'inventaire couvre les fichiers source et de construction pris en charge ; il ne prouve pas que les binaires ont été compilés depuis ces sources. L'ancien suffixe Ichimoku sans protocole reste disponible pour compatibilité.
+
+Exécuter ces commandes depuis la racine du dépôt. L'identité recense sous `src/` les fichiers `.cs`, `.csproj`, `.props`, `.targets` et `.resx`, ainsi que les fichiers de construction racine reconnus ; elle ne recense pas les tests, scripts ou autres documents. Les chemins absolus figurent dans le manifeste : le conserver localement et éviter d'y référencer des secrets. Les contrôles avant et après calcul ne garantissent pas l'absence d'une modification transitoire.
+
+L'empreinte du rapport correspond aux octets UTF-8 émis sur la sortie standard. Une redirection PowerShell peut les transcoder ou ajouter une marque UTF-8 : comparer alors les octets capturés directement plutôt que supposer que le fichier redirigé est identique.
+
+Une séance peut préciser breaks, tableau optionnel de pauses internes avec startUtc et endUtc en UTC, début inclus et fin exclue. Chaque pause doit être strictement à l’intérieur de la séance ; une barre pendant la pause ou une liquidation prévue durant celle-ci est refusée. La séance reste entière pour le calcul de la séance précédente. Les pauses doivent provenir d’un calendrier vérifié et ne doivent pas servir à masquer des minutes manquantes.
+
+Le format commun de bougies v1 est décrit dans [format-donnees-backtest.md](docs/format-donnees-backtest.md). Pour un CSV v1 contenant les bougies ES d’un rejeu avec séances et échéances explicites, la commande `ichimoku-csv-v1` accepte les mêmes arguments que `ichimoku-csv`. Elle ne vérifie pas encore automatiquement le manifeste de provenance. Le calendrier strict exige actuellement une disponibilité égale à la clôture de minute, même si le format v1 sait représenter une disponibilité plus tardive. Les autres stratégies conservent leurs formats et adaptateurs existants.
+
+Pour les données ES Databento, les commandes supplémentaires ont des portées distinctes :
+
+| Commande | Contrôle | Limite principale |
+| --- | --- | --- |
+| `verify-es-provenance` | Bougies, échéances et manifestes locaux | Ne vérifie pas le contenu du flux de statuts |
+| `ichimoku-csv-v1-provenance` | Provenance et statuts dans le rejeu diagnostique | Refuse les interruptions imprévues |
+| `ichimoku-csv-v1-resolved` | Autorise une interruption résolue à plat sous conditions | Refuse tout engagement actif |
+| `ichimoku-csv-v1-equal-events` | Variante pour certaines heures d'événement égales | Définie après observation ; refuse tout engagement actif |
+
+Voir [format des données](docs/format-donnees-backtest.md), [suivi des interruptions](docs/suivi-interruptions-resolues.md) et [variante des heures égales](docs/variante-statuts-horloge-egale.md). Ces contrôles ne prouvent ni l'exhaustivité des flux ni les fills MES, et aucun backtest reconstruit complet n'est validé. La syntaxe complète apparaît dans l'aide de la console.
+
+Une variante diagnostique distincte est décrite dans [suivi-variante-seances-lacunes.md](docs/suivi-variante-seances-lacunes.md). La commande `ichimoku-csv-v1-diagnostic <options.json> <fichier.csv> <séances.json> <échéances.json> <répertoire-status> <manifeste-status.json> AssumedCompleteSourceNoTrades` exige des horaires déclarés connus avant chaque séance, une hypothèse explicite de complétude, des statuts et leur manifeste. Ces éléments ne prouvent pas automatiquement l’authenticité ou la complétude du flux ; le rejeu strict reste la référence par défaut.
+
+Le manifeste ne prouve pas l’échéance du fichier, ni son absence d’ajustement. À chaque changement, les indicateurs sont réinitialisés et la séance précédente issue de l’ancien contrat est écartée. Si une position ou un ordre existe, le rejeu s’arrête. Aucune opération de roulement ni coût de double exécution n’est simulé. Le nouvel échéancier doit être renseigné depuis les données et le calendrier vérifiés, pas déduit du symbole ES.
+
+## Rejeu ES exploratoire, échéance inconnue
+
+    dotnet run --project src/QuantForge.Console -- ichimoku-csv-observed configs/ichimoku-synthetic.json data/ES-2021-2023.csv
+
+Cette commande regroupe les bougies observées à 22 h UTC, marque chaque lacune et applique une convention intraminute exploratoire. La série ne précise pas les échéances. Le rapport et ses limites sont documentés dans docs/sprint-01.md. Utiliser uniquement des données autorisées, les coûts fournis sont fictifs.
+
+La comparaison des frais, glissements et ambiguïtés de ce rejeu est documentée dans docs/sensibilite-ichimoku-2021-2023.md. Le champ facultatif stressAmbiguity active le scénario contrefactuel intraminute lors d’un rejeu exploratoire.
+
+## Risque Ichimoku exploratoire
+
+Les limites optionnelles en USD et fraction de drawdown sont décrites dans docs/risque-ichimoku-2021-2023.md. Le scénario configs/ichimoku-risk-study.json illustre 22 USD par jour, 44 USD par semaine et 5 % de drawdown au même capital fictif que le témoin. Il utilise les clôtures de minute reçues. Ces seuils ne garantissent pas la perte maximale.
+
+## Comparaison ES avec Databento
+
+La demande de coût gratuite et le comparateur OHLCV sont décrits dans docs/comparaison-databento-es.md. Le CSV Databento doit être un export en points avec symbole et horodatages UTC lisibles. Vérifier les droits et le coût du compte avant le téléchargement.
+
+## Recherche ORB à fréquence hebdomadaire
+
+Le [protocole figé](docs/proposition-recherche-orb-hebdomadaire.md) compare une variante autorisant les entrées le premier jour de séance de chaque semaine aux témoins ORB quotidien et cash. Le plafond reste de trois candidats : il s’agit d’une séance active au plus par semaine, pas nécessairement d’une seule transaction. Le fichier `configs/backtest-2023-weekly.json` active `firstSessionOfWeekOnly` ; les autres règles et coûts du témoin sont conservés.
+
+Empreinte SHA-256 du protocole : `F95A15BDE202DE2A13DCB125B7600DA49C208D1CB4023581968B1D29C9EE963F`. Le [rejeu exploratoire 2023](docs/resultats-orb-frequence-2023.md) donne -75,340016 USD pour le quotidien, -37,835128 USD pour l’hebdomadaire et 0 USD pour cash, sous les frais simulés ; les 236 séances du témoin sont identiques au rapport existant. L’univers a été choisi rétrospectivement, 2023 est déjà exposée à la recherche et ces résultats ne constituent pas une validation prospective ; 2026 reste réservée.
+
+## Étudier le verrou de drawdown
+
+Les simulations ORB et le rejeu futures Ichimoku acceptent `drawdownLimitEnabled` dans leurs options de risque : `true` par défaut, `false` pour désactiver uniquement le verrou persistant de drawdown. Les plafonds journaliers et hebdomadaires, les contraintes de position et les sorties de protection restent actifs ; un seuil `drawdownFraction` valide reste requis. Pour ORB, [cette configuration de recherche](configs/backtest-2023-no-drawdown.json) reprend le témoin 2023 avec ce seul verrou désactivé. Comparer à configuration et données identiques, en conservant rapport et manifeste. Un tel scénario peut subir des pertes et un drawdown plus importants.
+
+Dans le rejeu Ichimoku, placer le champ dans `riskLimits` ; `riskLimits: null` est un cas différent qui désactive aussi les limites journalière et hebdomadaire. Le broker ICT préparatoire est décrit dans [la fiche ICT](docs/preparation-ict-causal.md) ; son raccordement au rejeu historique reste à finaliser.
+## Pilote ICT sur ESH3
+
+La commande `ict-replay` lit une configuration, des bougies normalisées, un calendrier, le manifeste de partition, un manifeste de statuts et leur répertoire. Elle contrôle rétrospectivement les statuts sous hypothèse de couverture, puis traite les séances sans fabriquer de bougies. Le calendrier reste hypothétique et les résultats sont exploratoires. Les hypothèses figées et les bornes du pilote figurent dans [le protocole ICT](docs/protocole-ict-causal-v1.md) ; les résultats et leurs limites dans [le bilan](docs/resultats-ict-pilote-esh3.md).
+
+```powershell
+dotnet run --project src/QuantForge.Console -- ict-replay configs/ict-pilot-drawdown-on.json data/normalise/databento/GLBX.MDP3/ESH3/ohlcv-1m.csv configs/ict-esh3-pilot-sessions.json data/normalise/databento/GLBX.MDP3/ESH3/manifest.json data/databento-status-evidence-v1.json data/databento-status-2021-2023 --manifest results/ict-nouveau-manifeste.json --protocol docs/protocole-ict-causal-v1.md
+```
+
+Le manifeste doit désigner un fichier encore inexistant. Il capture les entrées, la configuration, les sources et les assemblages ; conserver aussi la sortie JSON. La variante sans verrou utilise `configs/ict-pilot-drawdown-off.json` et un autre manifeste. Un rapport `complete=false` est un préfixe interrompu, pas une performance complète. En cas de refus avant démarrage du moteur, la console renvoie une erreur sans rapport.
+La commande ICT accepte aussi `ESM3` comme dernier argument avant les options de manifeste. Chaque échéance requiert sa propre partition, son manifeste et son fichier de statut ; la commande vérifie leur identité. Les comptes des pilotes ESH3 et ESM3 sont initialisés séparément, sans roulement simulé. Le protocole et les résultats du second bloc figurent dans [le bilan ESM3](docs/resultats-ict-esm3-risque55-v1.md).

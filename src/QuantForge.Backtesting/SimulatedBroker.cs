@@ -1,4 +1,5 @@
 using QuantForge.Core;
+using QuantForge.Core.Risk;
 using QuantForge.Core.Strategies;
 
 namespace QuantForge.Backtesting;
@@ -87,6 +88,7 @@ internal sealed class SimulatedBroker(
             }
             else
             {
+                if (day.ExitMode == "NearStopTarget1R") position.ObserveCompletedLow(minute.Low);
                 position.RecordExcursion(minute.Low);
             }
         }
@@ -146,6 +148,8 @@ internal sealed class SimulatedBroker(
                 return;
             }
             if (day.ExitMode == "Trailing" && position.RaiseStop(sample.TickUsd))
+                _events.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
+            if (day.ExitMode == "NearStopTarget1R" && position.RaiseNearStopProtection(sample.TickUsd))
                 _events.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
         }
         else if (quote.EntryPriority.HasValue)

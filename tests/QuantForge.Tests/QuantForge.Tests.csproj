@@ -10,5 +10,6 @@
     <ProjectReference Include="../../src/QuantForge.Core/QuantForge.Core.csproj" />
     <ProjectReference Include="../../src/QuantForge.Backtesting/QuantForge.Backtesting.csproj" />
     <ProjectReference Include="../../src/QuantForge.Infrastructure/QuantForge.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/QuantForge.Console/QuantForge.Console.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

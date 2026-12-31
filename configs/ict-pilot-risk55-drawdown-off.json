@@ -1,0 +1,15 @@
+{
+  "initialUsd": 2200,
+  "riskBudgetUsd": 55,
+  "esMarginUsd": 10000,
+  "mesMarginUsd": 1000,
+  "esRoundTripFeeUsd": 4,
+  "mesRoundTripFeeUsd": 1,
+  "exitSlippageTicks": 1,
+  "riskLimits": {
+    "dailyLossUsd": 110,
+    "weeklyLossUsd": 220,
+    "drawdownFraction": 0.05,
+    "drawdownLimitEnabled": false
+  }
+}

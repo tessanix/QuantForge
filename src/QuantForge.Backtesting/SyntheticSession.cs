@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using QuantForge.Core;
 using QuantForge.Core.Market;
+using QuantForge.Core.Risk;
 using QuantForge.Core.Strategies;
 
 namespace QuantForge.Backtesting;
@@ -42,6 +43,7 @@ public sealed record SyntheticDay(
     internal bool Intraday { get; init; }
     internal bool RawObservations { get; init; }
     internal decimal PendingSettlementUsd { get; init; }
+    internal bool AllowEntries { get; init; } = true;
 }
 
 public sealed record RiskSnapshot(decimal EquityUsd, decimal PeakUsd, decimal DrawdownFraction);
@@ -104,6 +106,18 @@ public static class SyntheticSession
             day.CashUsd < 0 || day.UsdPerEur <= 0 || day.FixedRoundTripUsd < 0 || day.RoundTripBps < 0 ||
             day.Openings is not { Length: > 0 } || day.Quotes is null)
             throw new ArgumentException("Scénario incompatible avec les paramètres ORB.");
+        if (day.ExitMode == "NearStopTarget1R" &&
+            (day.StopFill != "MinuteLow" || day.Quotes.Any(q => q is null || q.LowUsd is null)))
+            throw new ArgumentException("Cette variante exige un plus bas pour chaque minute et le stop MinuteLow.");
+        if (day.ExitMode == "NearStopTarget1R")
+        {
+            var minutes = (int)(day.CloseNewYork - new TimeOnly(9, 30)).TotalMinutes;
+            var expected = Enumerable.Range(day.RangeMinutes + 1, minutes - day.RangeMinutes - 1)
+                .Select(m => m * 60).ToArray();
+            if (day.Quotes.Length != expected.Length * day.Openings.Length || day.Openings.Any(opening =>
+                !day.Quotes.Where(q => q.Symbol == opening.Symbol).Select(q => q.SecondsFromOpen).SequenceEqual(expected)))
+                throw new ArgumentException("Cette variante exige toutes les minutes pour chaque symbole.");
+        }
         var clock = new SessionClock(day.Date, day.CloseNewYork);
         var decision = clock.OpenUtc.AddMinutes(day.RangeMinutes);
         var expiry = decision.AddMinutes(55);
@@ -167,7 +181,10 @@ public static class SyntheticSession
 
         foreach (var signal in signals.OrderByDescending(s => s.RelativeVolume)
                      .ThenBy(s => s.Symbol, StringComparer.Ordinal))
-            broker.Arm(signal);
+        {
+            if (day.AllowEntries) broker.Arm(signal);
+            else broker.Record(new SessionEvent(decision, signal.Symbol, "EntryScheduleBlocked"));
+        }
         return samples;
     }
 }
