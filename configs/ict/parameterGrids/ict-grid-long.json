@@ -1,0 +1,135 @@
+{
+  "version": "qf.ict-grid.v1",
+  "protocol": "docs/protocoles/ict/protocole-ict-long.md",
+  "stage": "Historical",
+  "blocks": [
+    {
+      "id": "esh2",
+      "contract": "ESH2",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH2/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esh2-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH2/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esh2-reference",
+      "contract": "ESH2",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH2/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esh2-reference-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH2/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esh3",
+      "contract": "ESH3",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH3/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esh3-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESH3/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esm2",
+      "contract": "ESM2",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM2/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esm2-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM2/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esm2-reference",
+      "contract": "ESM2",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM2/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esm2-reference-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM2/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esm3",
+      "contract": "ESM3",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esm3-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esm3-reference",
+      "contract": "ESM3",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esm3-reference-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esu1",
+      "contract": "ESU1",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU1/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esu1-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU1/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esu2",
+      "contract": "ESU2",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU2/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esu2-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU2/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esu3",
+      "contract": "ESU3",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU3/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esu3-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESU3/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esz1",
+      "contract": "ESZ1",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESZ1/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esz1-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESZ1/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    },
+    {
+      "id": "esz3",
+      "contract": "ESZ3",
+      "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESZ3/ohlcv-1m.csv",
+      "sessions": "configs/ict/tradingSessions/ict-long-esz3-sessions.json",
+      "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESZ3/manifest.json",
+      "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+      "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "22-off",
+      "settings": "configs/ict/strategyProfiles/ict-long-22-off.json"
+    },
+    {
+      "id": "22-on",
+      "settings": "configs/ict/strategyProfiles/ict-long-22-on.json"
+    },
+    {
+      "id": "55-off",
+      "settings": "configs/ict/strategyProfiles/ict-long-55-off.json"
+    },
+    {
+      "id": "55-on",
+      "settings": "configs/ict/strategyProfiles/ict-long-55-on.json"
+    }
+  ],
+  "includeSessions": true,
+  "includeTrace": true
+}

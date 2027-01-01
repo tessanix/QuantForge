@@ -6,6 +6,14 @@ using QuantForge.Core.Market;
 using QuantForge.Core.Strategies;
 using QuantForge.Infrastructure.MarketData;
 
+var output = args.Length switch
+{
+    0 => "results/short-2023.json",
+    1 when args[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase) => args[0],
+    _ => throw new ArgumentException("Indiquer au plus un fichier JSON de destination.")
+};
+if (Path.Exists(output)) throw new IOException($"Destination déjà occupée : {output}");
+
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 {
     WriteIndented = true,
@@ -16,9 +24,9 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 T Load<T>(string file) => JsonSerializer.Deserialize<T>(File.ReadAllText(file), json)
     ?? throw new InvalidDataException(file);
 
-var settings = Load<OpeningRangeBreakoutSettings>("configs/orb-v1.json");
+var settings = Load<OpeningRangeBreakoutSettings>("configs/orb/strategyProfiles/orb-v1.json");
 settings.Validate();
-var universe = Load<HistoricalUniverse>("configs/universe-2023.json");
+var universe = Load<HistoricalUniverse>("configs/orb/study2023/universe-2023.json");
 if (settings.OpeningMinutes != 5 || universe.FirstMonth != 1 || universe.LastMonth != 12 ||
     universe.Symbols.Length == 0 || universe.Symbols.Distinct().Count() != universe.Symbols.Length)
     throw new InvalidDataException("Année complète, symboles uniques et plage ORB de cinq minutes requis.");
@@ -30,7 +38,7 @@ foreach (var symbol in universe.Symbols)
     var instrument = new Instrument(symbol, "XNAS", "USD", 0.01m);
     foreach (var month in Enumerable.Range(1, 12))
     {
-        var bars = AlpacaMonthlyCache.Read("data/2023", symbol, month)
+        var bars = AlpacaMonthlyCache.Read("data/raw/alpaca/sip/2023", symbol, month)
             .ToLookup(bar => DateOnly.FromDateTime(bar.Start.UtcDateTime));
         foreach (var date in UsEquities2023.Sessions(month))
         {
@@ -84,8 +92,19 @@ var summary = new
     SharedNewDays = sessions.Count(d => d.Shared.Any(c => c.Hit) && !d.LongOnly.Any(c => c.Hit)),
     SharedLostDays = sessions.Count(d => !d.Shared.Any(c => c.Hit) && d.LongOnly.Any(c => c.Hit))
 };
-Directory.CreateDirectory("results");
-File.WriteAllText("results/short-2023.json", JsonSerializer.Serialize(new { settings, universe, summary, sessions }, json));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+var pending = $"{output}.partial-{Guid.NewGuid():N}";
+var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+try
+{
+    using (stream)
+        JsonSerializer.Serialize(stream, new { settings, universe, summary, sessions }, json);
+    File.Move(pending, output);
+}
+finally
+{
+    if (File.Exists(pending)) File.Delete(pending);
+}
 Console.WriteLine(JsonSerializer.Serialize(summary, json));
 
 public sealed record Candidate(

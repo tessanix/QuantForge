@@ -1,7 +1,7 @@
 #requires -Version 7.1
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$script = Join-Path $PSScriptRoot '../Measure-Costs.ps1'
+$script = Join-Path $PSScriptRoot '../tools/studies/Measure-Costs.ps1'
 $report = [IO.Path]::GetTempFileName()
 try {
     function Test-Fixture([decimal]$ExitPrice, [int]$Shares = 1) {

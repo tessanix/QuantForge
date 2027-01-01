@@ -25,34 +25,15 @@ public sealed record OpeningDecision(EntrySignal? Signal, IReadOnlyList<string> 
 
 public interface IOpeningStrategy
 {
-    EntrySignal? Evaluate(
-        OpeningRangeBreakoutSettings settings,
-        Candle candle,
-        OpeningStatistics history,
-        DateTimeOffset now);
-
     OpeningDecision EvaluateDecision(
         OpeningRangeBreakoutSettings settings,
         Candle candle,
         OpeningStatistics history,
-        DateTimeOffset now
-    ) {
-        var signal = Evaluate(settings, candle, history, now);
-        return new OpeningDecision(signal, signal is null ? ["StrategyRejected"] : [], signal?.Indicators);
-    }
+        DateTimeOffset now);
 }
 
 public sealed class OpeningRangeBreakoutStrategy : IOpeningStrategy
 {
-    public EntrySignal? Evaluate(
-        OpeningRangeBreakoutSettings settings,
-        Candle candle,
-        OpeningStatistics history,
-        DateTimeOffset now
-    ) {
-        return EvaluateDecision(settings, candle, history, now).Signal;
-    }
-
     public OpeningDecision EvaluateDecision(
         OpeningRangeBreakoutSettings settings,
         Candle candle,

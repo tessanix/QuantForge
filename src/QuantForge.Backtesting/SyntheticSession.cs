@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using QuantForge.Backtesting.Exploration;
 using QuantForge.Core;
 using QuantForge.Core.Market;
 using QuantForge.Core.Risk;
@@ -92,6 +93,12 @@ public sealed record SessionReport(
     List<ClosedTrade> Trades,
     List<SessionEvent> Events);
 
+internal readonly record struct SessionOutcome(
+    decimal AvailableCashUsd,
+    decimal UnsettledUsd,
+    decimal NetUsd,
+    SessionReport? Report);
+
 public static class SyntheticSession
 {
     public static SessionReport Run(
@@ -100,6 +107,17 @@ public static class SyntheticSession
         LossLimitMonitor? guard = null,
         IOpeningStrategy? strategy = null,
         IExitPolicy? exits = null
+    ) {
+        return Replay(settings, day, guard, strategy, exits, null).Report!;
+    }
+
+    internal static SessionOutcome Replay(
+        OpeningRangeBreakoutSettings settings,
+        SyntheticDay day,
+        LossLimitMonitor? guard,
+        IOpeningStrategy? strategy,
+        IExitPolicy? exits,
+        EquityReduction? reduction
     ) {
         settings.Validate();
         if (day.RangeMinutes != settings.OpeningMinutes || day.HistorySessions != settings.LookbackSessions ||
@@ -124,7 +142,7 @@ public static class SyntheticSession
         var flatten = clock.CloseUtc.AddMinutes(-5);
         if (decision >= expiry || expiry >= flatten)
             throw new ArgumentException("Fenêtre incompatible avec les 55 minutes de surveillance.");
-        var broker = new SimulatedBroker(settings, day, clock, guard, exits ?? new ProtectiveExit(), expiry, flatten);
+        var broker = new SimulatedBroker(settings, day, clock, guard, exits ?? new ProtectiveExit(), expiry, flatten, reduction);
         clock.AdvanceTo(decision);
         var samples = day.Intraday
             ? day.Openings.ToDictionary(s => s.Symbol)
@@ -170,7 +188,7 @@ public static class SyntheticSession
             var outcome = strategy.EvaluateDecision(settings, candle, history, decision);
             if (outcome.Signal != null)
                 signals.Add(outcome.Signal);
-            else
+            else if (broker.RecordsEvents)
                 broker.Record(new SessionEvent(decision, sample.Symbol,
                     candle.IsAvailableAt(decision) ? "Filtered" : "Late")
                 {
@@ -183,7 +201,7 @@ public static class SyntheticSession
                      .ThenBy(s => s.Symbol, StringComparer.Ordinal))
         {
             if (day.AllowEntries) broker.Arm(signal);
-            else broker.Record(new SessionEvent(decision, signal.Symbol, "EntryScheduleBlocked"));
+            else if (broker.RecordsEvents) broker.Record(new SessionEvent(decision, signal.Symbol, "EntryScheduleBlocked"));
         }
         return samples;
     }

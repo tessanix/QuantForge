@@ -24,34 +24,39 @@ public sealed class IchimokuRiskIndependentTests
         Assert.False(disabled!.DrawdownLimitEnabled);
     }
 
+    private static IEnumerable<IchimokuReplayMinute> ProtectiveExitBars(decimal fillLow, decimal fillClose)
+    {
+        var start = _signalAt.AddMinutes(-1170);
+        var prior = new Candle(_es, start.AddDays(-1), start, start, 100, 110, 90, 100, 1);
+        var liquidation = _signalAt.AddHours(1);
+        IchimokuReplayMinute Frame(
+            DateTimeOffset t,
+            decimal open,
+            decimal high,
+            decimal low,
+            decimal close
+        ) {
+            var candle = new Candle(_es, t, t.AddMinutes(1), t.AddMinutes(1), open, high, low, close, 1);
+            return new(candle, prior, liquidation);
+        }
+
+        for (var t = start; t < _signalAt; t = t.AddMinutes(1))
+            yield return Frame(t, 100, 100.25m, 99.75m, 100);
+        yield return Frame(_signalAt, 100, 101, 100, 101);
+        yield return Frame(_signalAt.AddMinutes(1), 101, 101, fillLow, fillClose);
+        yield return Frame(_signalAt.AddMinutes(2), 101, 109, 101, 108.50m);
+    }
+
     [Theory]
     [InlineData(true, "DrawdownLimit")]
     [InlineData(false, null)]
     public void DrawdownSwitchDoesNotBlockProtectiveExit(bool enabled, string? expectedReason)
     {
-        var start = _signalAt.AddMinutes(-1170);
-        var prior = new Candle(_es, start.AddDays(-1), start, start, 100, 110, 90, 100, 1);
-        var liquidation = _signalAt.AddHours(1);
-        IchimokuReplayMinute Frame(DateTimeOffset t, decimal open, decimal high, decimal low, decimal close)
-        {
-            var candle = new Candle(_es, t, t.AddMinutes(1), t.AddMinutes(1), open, high, low, close, 1);
-            return new(candle, prior, liquidation);
-        }
-
-        IEnumerable<IchimokuReplayMinute> Bars()
-        {
-            for (var t = start; t < _signalAt; t = t.AddMinutes(1))
-                yield return Frame(t, 100, 100.25m, 99.75m, 100);
-            yield return Frame(_signalAt, 100, 101, 100, 101);
-            yield return Frame(_signalAt.AddMinutes(1), 101, 101, 100.50m, 100.50m);
-            yield return Frame(_signalAt.AddMinutes(2), 101, 109, 101, 108.50m);
-        }
-
         var options = new IchimokuReplayOptions(50000, 50, 4000, 400, 4, 1, 0, TimeZoneInfo.Utc)
         {
             RiskLimits = new IchimokuRiskLimits(1000, 2000, 0.00004m) { DrawdownLimitEnabled = enabled }
         };
-        var report = IchimokuReplay.Run(Bars(), options);
+        var report = IchimokuReplay.Run(ProtectiveExitBars(100.50m, 100.50m), options);
         Assert.Equal(expectedReason, report.RiskEvents.FirstOrDefault(e => e.Reason is not null)?.Reason);
         Assert.Equal(50037.75m, report.BalanceUsd);
         Assert.Single(report.Trades);
@@ -90,35 +95,12 @@ public sealed class IchimokuRiskIndependentTests
     [Fact]
     public void LatentLossAtCloseSuspendsEntryWithoutBlockingProtectiveTarget()
     {
-        var start = _signalAt.AddMinutes(-1170);
-        var prior = new Candle(_es, start.AddDays(-1), start, start, 100, 110, 90, 100, 1);
-        var liquidation = _signalAt.AddHours(1);
-        IchimokuReplayMinute Frame(
-            DateTimeOffset t,
-            decimal open,
-            decimal high,
-            decimal low,
-            decimal close
-        ) {
-            var candle = new Candle(_es, t, t.AddMinutes(1), t.AddMinutes(1), open, high, low, close, 1);
-            return new(candle, prior, liquidation);
-        }
-
-        IEnumerable<IchimokuReplayMinute> Bars()
-        {
-            for (var t = start; t < _signalAt; t = t.AddMinutes(1))
-                yield return Frame(t, 100, 100.25m, 99.75m, 100);
-            yield return Frame(_signalAt, 100, 101, 100, 101);
-            // Entry at 100.75, close 100.50. MES loss 1.25 plus 1 USD fees = 2.25.
-            yield return Frame(_signalAt.AddMinutes(1), 101, 101, 100.50m, 100.50m);
-            yield return Frame(_signalAt.AddMinutes(2), 101, 109, 101, 108.50m);
-        }
-
         var options = new IchimokuReplayOptions(50000, 50, 4000, 400, 4, 1, 0, TimeZoneInfo.Utc)
         {
             RiskLimits = new IchimokuRiskLimits(2.25m, 1000m, 0.5m)
         };
-        var report = IchimokuReplay.Run(Bars(), options);
+        var report = IchimokuReplay.Run(ProtectiveExitBars(100.50m, 100.50m), options);
+        // Entrée à 100,75 et clôture à 100,50. Perte MES de 1,25 USD et frais de 1 USD.
         var risk = Assert.Single(report.RiskEvents, e => e.Reason == "DailyLossLimit");
         Assert.Equal(_signalAt.AddMinutes(2), risk.AtUtc);
         Assert.Equal(49997.75m, risk.EquityUsd);
@@ -129,35 +111,11 @@ public sealed class IchimokuRiskIndependentTests
     [Fact]
     public void IntraminuteLowBeforeOrAfterFillIsNotUsedAsKnownClose()
     {
-        var start = _signalAt.AddMinutes(-1170);
-        var prior = new Candle(_es, start.AddDays(-1), start, start, 100, 110, 90, 100, 1);
-        var liquidation = _signalAt.AddHours(1);
-        IchimokuReplayMinute Frame(
-            DateTimeOffset t,
-            decimal open,
-            decimal high,
-            decimal low,
-            decimal close
-        ) {
-            var candle = new Candle(_es, t, t.AddMinutes(1), t.AddMinutes(1), open, high, low, close, 1);
-            return new(candle, prior, liquidation);
-        }
-
-        IEnumerable<IchimokuReplayMinute> Bars()
-        {
-            for (var t = start; t < _signalAt; t = t.AddMinutes(1))
-                yield return Frame(t, 100, 100.25m, 99.75m, 100);
-            yield return Frame(_signalAt, 100, 101, 100, 101);
-            // The low occurs at an unknown time; the known close is above entry.
-            yield return Frame(_signalAt.AddMinutes(1), 101, 101, 95, 101);
-            yield return Frame(_signalAt.AddMinutes(2), 101, 109, 101, 108.50m);
-        }
-
         var options = new IchimokuReplayOptions(50000, 50, 4000, 400, 4, 1, 0, TimeZoneInfo.Utc)
         {
             RiskLimits = new IchimokuRiskLimits(2.25m, 1000m, 0.5m)
         };
-        var report = IchimokuReplay.Run(Bars(), options);
+        var report = IchimokuReplay.Run(ProtectiveExitBars(95m, 101m), options);
         Assert.DoesNotContain(report.RiskEvents, e => e.Reason is not null);
         Assert.Equal(50037.75m, report.BalanceUsd);
     }

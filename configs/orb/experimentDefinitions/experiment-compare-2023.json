@@ -1,0 +1,14 @@
+{
+  "version": "qf.definition.v1",
+  "strategy": "ORB",
+  "mode": "Compare2023",
+  "stage": "Historical",
+  "protocol": "docs/protocoles/orb/protocole-09.md",
+  "config": "configs/orb/strategyProfiles/orb-v1.json",
+  "inputs": {
+    "options": "configs/orb/study2023/backtest-2023.json",
+    "universe": "configs/orb/study2023/universe-2023.json",
+    "directory": "data/raw/alpaca/sip/2023",
+    "plans": "configs/orb/study2023/strategies-2023.json"
+  }
+}

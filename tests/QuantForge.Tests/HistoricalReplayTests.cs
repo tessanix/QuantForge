@@ -8,10 +8,10 @@ namespace QuantForge.Tests;
 public sealed class HistoricalReplayTests
 {
     private static readonly OpeningRangeBreakoutSettings _settings = new(5, 2, 1, 3, 0.1m, 500, 5, 10);
-    private static readonly BacktestOptions _options = new(500, 1, 0, 0, 20, 40, 0.05m);
+    private static readonly BacktestOptions _options = new(2200, 1, 0, 0, 20, 40, 0.05m);
 
     private static BacktestReport Replay(IEnumerable<HistoricalMinuteBar> bars) =>
-        HistoricalReplay.Run(_settings, _options, "XYZ", bars);
+        HistoricalReplay.Run2023(_settings, _options, new HistoricalUniverse(["XYZ"], 3, 3), (_, _) => bars);
 
     [Fact]
     public void ReplaysRegularHoursAcrossDaylightSavingTime()

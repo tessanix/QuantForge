@@ -1,0 +1,11 @@
+{
+  "version": "qf.orb-grid.v1",
+  "protocol": "docs/protocoles/orb/protocole-orb-grille-v1.md",
+  "strategy": "configs/orb/strategyProfiles/orb-v1.json",
+  "options": "configs/examples/orb/backtest-demo.json",
+  "data": "configs/examples/orb/history-demo.csv",
+  "triggerTicks": [1, 2, 3],
+  "minimumRelativeVolume": [1, 1.25, 1.5],
+  "includeSessions": true,
+  "includeTrace": true
+}

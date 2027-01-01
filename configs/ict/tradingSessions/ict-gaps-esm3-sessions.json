@@ -1,0 +1,92 @@
+[
+  {
+    "tradingDate": "2023-04-10",
+    "openUtc": "2023-04-09T22:00:00Z",
+    "closeUtc": "2023-04-10T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-11",
+    "openUtc": "2023-04-10T22:00:00Z",
+    "closeUtc": "2023-04-11T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-12",
+    "openUtc": "2023-04-11T22:00:00Z",
+    "closeUtc": "2023-04-12T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-13",
+    "openUtc": "2023-04-12T22:00:00Z",
+    "closeUtc": "2023-04-13T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-14",
+    "openUtc": "2023-04-13T22:00:00Z",
+    "closeUtc": "2023-04-14T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": true,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-17",
+    "openUtc": "2023-04-16T22:00:00Z",
+    "closeUtc": "2023-04-17T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-18",
+    "openUtc": "2023-04-17T22:00:00Z",
+    "closeUtc": "2023-04-18T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-19",
+    "openUtc": "2023-04-18T22:00:00Z",
+    "closeUtc": "2023-04-19T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-20",
+    "openUtc": "2023-04-19T22:00:00Z",
+    "closeUtc": "2023-04-20T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2023-04-21",
+    "openUtc": "2023-04-20T22:00:00Z",
+    "closeUtc": "2023-04-21T21:00:00Z",
+    "scheduleKnownAtUtc": "2023-04-09T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": true,
+    "breaks": []
+  }
+]

@@ -1,0 +1,51 @@
+{
+  "version": "qf.ichimoku-grid.v1",
+  "stage": "Historical",
+  "protocol": "docs/protocoles/ichimoku/protocole-ichimoku-parite.md",
+  "command": "ichimoku-csv-observed",
+  "data": "data/raw/local/ES-2021-2023.csv",
+  "profiles": [
+    {
+      "id": "base",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-synthetic.json"
+    },
+    {
+      "id": "risk-on",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-risk-study.json"
+    },
+    {
+      "id": "risk-off",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-risk-off.json"
+    },
+    {
+      "id": "fees-0",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-fees-0.json"
+    },
+    {
+      "id": "fees-2",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-fees-2.json"
+    },
+    {
+      "id": "fees-4",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-fees-4.json"
+    },
+    {
+      "id": "slip-0",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-slip-0.json"
+    },
+    {
+      "id": "slip-2",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-slip-2.json"
+    },
+    {
+      "id": "slip-4",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-slip-4.json"
+    },
+    {
+      "id": "stress",
+      "settings": "configs/ichimoku/strategyProfiles/ichimoku-stress.json"
+    }
+  ],
+  "includeTrace": true,
+  "includeSessions": false
+}

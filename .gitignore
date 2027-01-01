@@ -4,6 +4,7 @@
 .vs/
 .cli/
 data/
+/tools/local/
 results/
 *.user
 .env

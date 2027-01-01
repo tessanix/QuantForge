@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +6,7 @@ using QuantForge.Core;
 using QuantForge.Infrastructure;
 using QuantForge.Infrastructure.MarketData;
 using Xunit;
+using static QuantForge.Tests.ConsoleTestRunner;
 
 namespace QuantForge.Tests;
 
@@ -22,15 +22,15 @@ public sealed class CliOrbManifestTests
         using var sample = new SyntheticExperiment(command);
         var plain = await Run(sample.Arguments);
         Assert.Equal(0, plain.ExitCode);
-        Assert.NotEmpty(plain.Output);
+        Assert.NotEmpty(plain.Stdout);
 
-        var captured = await Run([.. sample.Arguments, "--manifest", sample.Manifest, "--protocol", sample.Protocol]);
+        var captured = await Run([.. sample.Arguments, "--manifest", sample.Manifest]);
         Assert.Equal(0, captured.ExitCode);
-        Assert.Equal(plain.Output, captured.Output);
+        Assert.Equal(plain.Stdout, captured.Stdout);
         using var manifest = JsonDocument.Parse(await File.ReadAllBytesAsync(sample.Manifest));
         var root = manifest.RootElement;
         Assert.Equal(command, root.GetProperty("experiment").GetString());
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(captured.Output))).ToLowerInvariant(),
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(captured.Stdout))).ToLowerInvariant(),
             root.GetProperty("reportSha256").GetString());
         var inputs = root.GetProperty("inputs").EnumerateArray().ToArray();
         var roles = inputs.Select(item => item.GetProperty("role").GetString()).ToArray();
@@ -38,7 +38,7 @@ public sealed class CliOrbManifestTests
         Assert.Contains("protocol", roles);
         Assert.Contains(command == "simulate" ? "scenario" : "options", roles);
         if (command == "backtest") Assert.Contains("data", roles);
-        foreach (var role in new[] { "consoleAssembly", "coreAssembly", "backtestingAssembly", "infrastructureAssembly" })
+        foreach (var role in new[] { "consoleAssembly", "applicationAssembly", "coreAssembly", "backtestingAssembly", "infrastructureAssembly" })
             Assert.Contains(role, roles);
         var source = root.GetProperty("sourceIdentity");
         Assert.Equal(64, source.GetProperty("sourceSha256").GetString()!.Length);
@@ -53,9 +53,9 @@ public sealed class CliOrbManifestTests
         ExperimentSourceIdentity.Verify(sourceSnapshot);
 
         var original = await File.ReadAllBytesAsync(sample.Manifest);
-        var duplicate = await Run([.. sample.Arguments, "--manifest", sample.Manifest, "--protocol", sample.Protocol]);
+        var duplicate = await Run([.. sample.Arguments, "--manifest", sample.Manifest]);
         Assert.Equal(1, duplicate.ExitCode);
-        Assert.Empty(duplicate.Output);
+        Assert.Empty(duplicate.Stdout);
         Assert.Equal(original, await File.ReadAllBytesAsync(sample.Manifest));
 
         var fingerprints = root.GetProperty("inputs").Deserialize<ExperimentFileFingerprint[]>(new JsonSerializerOptions
@@ -73,20 +73,20 @@ public sealed class CliOrbManifestTests
     public async Task MissingProtocolDoesNotProduceManifestOrReport()
     {
         using var sample = new SyntheticExperiment("simulate");
-        var missing = Path.Combine(sample.DirectoryPath, "missing-protocol.md");
-        var result = await Run([.. sample.Arguments, "--manifest", sample.Manifest, "--protocol", missing]);
+        File.Delete(sample.Protocol);
+        var result = await Run([.. sample.Arguments, "--manifest", sample.Manifest]);
         Assert.Equal(1, result.ExitCode);
-        Assert.Empty(result.Output);
+        Assert.Empty(result.Stdout);
         Assert.False(File.Exists(sample.Manifest));
     }
 
     [Fact]
-    public async Task ManifestWithoutProtocolIsRejectedBeforeExecution()
+    public async Task ManifestRejectsProtocolOverride()
     {
         using var sample = new SyntheticExperiment("simulate");
-        var result = await Run([.. sample.Arguments, "--manifest", sample.Manifest]);
+        var result = await Run([.. sample.Arguments, "--manifest", sample.Manifest, "--protocol", "other.md"]);
         Assert.Equal(2, result.ExitCode);
-        Assert.Empty(result.Output);
+        Assert.Empty(result.Stdout);
         Assert.False(File.Exists(sample.Manifest));
     }
 
@@ -117,9 +117,11 @@ public sealed class CliOrbManifestTests
         await File.WriteAllTextAsync(universe, JsonSerializer.Serialize(new { symbols = new[] { "AAA" }, firstMonth = 3, lastMonth = 3 }));
         var config = Path.Combine(sample.DirectoryPath, "config.json");
         var options = Path.Combine(sample.DirectoryPath, "options.json");
-        var arguments = new[] { "replay-2023", config, options, universe, cacheRoot };
+        var definition = SyntheticDefinition.Write(sample.DirectoryPath, "ORB", "Replay2023", config,
+            new { options, universe, directory = cacheRoot }, sample.Protocol);
+        string[] arguments = ["experiment-run", definition];
 
-        var result = await Run([.. arguments, "--manifest", sample.Manifest, "--protocol", sample.Protocol]);
+        var result = await Run([.. arguments, "--manifest", sample.Manifest]);
         Assert.Equal(0, result.ExitCode);
         using var manifest = JsonDocument.Parse(await File.ReadAllBytesAsync(sample.Manifest));
         var roles = manifest.RootElement.GetProperty("inputs").EnumerateArray().Select(item => item.GetProperty("role").GetString()).ToArray();
@@ -129,33 +131,10 @@ public sealed class CliOrbManifestTests
 
         await File.AppendAllTextAsync(cachePath, " ");
         var refusedPath = Path.Combine(sample.DirectoryPath, "refused.json");
-        var refused = await Run([.. arguments, "--manifest", refusedPath, "--protocol", sample.Protocol]);
+        var refused = await Run([.. arguments, "--manifest", refusedPath]);
         Assert.Equal(1, refused.ExitCode);
-        Assert.Empty(refused.Output);
+        Assert.Empty(refused.Stdout);
         Assert.False(File.Exists(refusedPath));
-    }
-
-    private static async Task<(int ExitCode, string Output, string Error)> Run(string[] arguments)
-    {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? throw new InvalidOperationException();
-        var assembly = Path.Combine(_root, "src", "QuantForge.Console", "bin", configuration, "net10.0", "QuantForge.Console.dll");
-        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = _root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        start.ArgumentList.Add(assembly);
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException();
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException) { process.Kill(entireProcessTree: true); throw; }
-        return (process.ExitCode, await output, await error);
-    }
-
-    private static string FindRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "QuantForge.slnx"))) return directory.FullName;
-        throw new DirectoryNotFoundException("Racine QuantForge introuvable.");
     }
 
     private sealed class SyntheticExperiment : IDisposable
@@ -169,18 +148,20 @@ public sealed class CliOrbManifestTests
         public SyntheticExperiment(string command)
         {
             Directory.CreateDirectory(DirectoryPath);
-            var config = Copy("configs/orb-v1.json", "config.json");
-            Copy("docs/historique-synthetique.md", "protocol.md");
+            var config = Copy("configs/orb/strategyProfiles/orb-v1.json", "config.json");
+            Copy("docs/protocoles/orb/historique-synthetique.md", "protocol.md");
             if (command == "simulate")
             {
-                Input = Copy("configs/session-demo.json", "session.json");
-                Arguments = [command, config, Input];
+                Input = Copy("configs/examples/orb/session-demo.json", "session.json");
+                Arguments = ["experiment-run", SyntheticDefinition.Write(DirectoryPath, "ORB", "Session", config,
+                    new { scenario = Input }, Protocol)];
             }
             else
             {
-                var options = Copy("configs/backtest-demo.json", "options.json");
-                Input = Copy("configs/history-demo.csv", "history.csv");
-                Arguments = [command, config, options, Input];
+                var options = Copy("configs/examples/orb/backtest-demo.json", "options.json");
+                Input = Copy("configs/examples/orb/history-demo.csv", "history.csv");
+                Arguments = ["experiment-run", SyntheticDefinition.Write(DirectoryPath, "ORB", "Backtest", config,
+                    new { options, data = Input }, Protocol)];
             }
         }
 

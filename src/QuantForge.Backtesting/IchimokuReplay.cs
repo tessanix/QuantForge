@@ -1,3 +1,4 @@
+using QuantForge.Backtesting.Exploration;
 using QuantForge.Core.Market;
 using QuantForge.Core.Risk;
 using QuantForge.Core.Strategies;
@@ -144,6 +145,24 @@ public sealed record IchimokuReplayReport(
     public DateTimeOffset? TraceStoppedAtUtc { get; init; }
 }
 
+/// <summary>État terminal et mesures cumulées, sans journal natif en mode compact.</summary>
+internal sealed record IchimokuOutcome(
+    DateTimeOffset? EndUtc,
+    DateTimeOffset? TraceStoppedAtUtc,
+    decimal BalanceUsd,
+    decimal EquityUsd,
+    FuturesSizingResult? FinalReservation,
+    bool HasOpenPosition,
+    int Trades,
+    decimal NetUsd,
+    int AmbiguousMinutes,
+    int Sessions,
+    bool DrawdownTriggered,
+    decimal? LastRiskEquityUsd,
+    List<SessionMeasure>? Series,
+    IReadOnlyList<TradeMeasure>? Transactions,
+    IchimokuReplayReport? Report);
+
 public static class IchimokuReplay
 {
     /// <summary>
@@ -161,6 +180,20 @@ public static class IchimokuReplay
         bool allowResolvedInterruptions = false,
         DateTimeOffset? traceAtUtc = null,
         Action<IchimokuProtectionTrace>? trace = null
+    ) => RunCore(source, options, new(false, true), rollSchedule, exploratory, allowMissingBarMinutes,
+        requireFlatAtBreak, allowResolvedInterruptions, traceAtUtc, trace).Report!;
+
+    internal static IchimokuOutcome RunCore(
+        IEnumerable<IchimokuReplayMinute> source,
+        IchimokuReplayOptions options,
+        OutputRequest output,
+        FuturesRollSchedule? rollSchedule,
+        bool exploratory,
+        bool allowMissingBarMinutes,
+        bool requireFlatAtBreak,
+        bool allowResolvedInterruptions,
+        DateTimeOffset? traceAtUtc,
+        Action<IchimokuProtectionTrace>? trace
     ) {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(options);
@@ -177,17 +210,24 @@ public static class IchimokuReplay
         var monitor = limits is null ? null : new LossLimitMonitor(options.InitialUsd, 1m,
             limits.DailyLossUsd, limits.WeeklyLossUsd, limits.DrawdownFraction, limits.DrawdownLimitEnabled);
         var indicators = new IchimokuIndicators(options.StrategyZone);
-        var events = new List<FuturesBrokerEvent>();
-        var ambiguities = new List<IchimokuReplayAmbiguity>();
-        var decisions = new List<IchimokuReplayDecision>();
-        var trades = new List<IchimokuReplayTrade>();
-        var riskEvents = new List<IchimokuRiskEvent>();
-        var riskSessions = new List<IchimokuRiskSession>();
+        List<FuturesBrokerEvent>? events = output.IncludeTrace ? [] : null;
+        List<IchimokuReplayAmbiguity>? ambiguities = output.IncludeTrace ? [] : null;
+        List<IchimokuReplayDecision>? decisions = output.IncludeTrace ? [] : null;
+        List<IchimokuReplayTrade>? trades = output.IncludeTrace ? [] : null;
+        List<IchimokuRiskEvent>? riskEvents = output.IncludeTrace ? [] : null;
+        List<IchimokuRiskSession>? riskSessions = output.IncludeTrace ? [] : null;
+        List<TradeMeasure>? transactions = output.IncludeTrades ? [] : null;
+        List<SessionMeasure>? series = output.IncludeSessions ? [] : null;
+        var tradeCount = 0;
+        var priorTradeCount = 0;
+        var netUsd = 0m;
+        var sessionCount = 0;
+        var drawdownTriggered = false;
+        var openingUsd = options.InitialUsd;
         Candle? previous = null;
         decimal? entryPrice = null;
         DateTimeOffset entryAt = default;
         DateTimeOffset activeLiquidation = default;
-        bool isLong = false;
         string? activeExpiry = null;
         DateTimeOffset? contractStart = null;
         DateTimeOffset? startUtc = null;
@@ -196,9 +236,19 @@ public static class IchimokuReplay
         decimal lastRiskEquity = options.InitialUsd;
         decimal lastRiskPeak = options.InitialUsd;
         var missingBarResets = 0;
-        var missingBars = new List<IchimokuMissingBar>();
-        var resolvedInterruptions = new List<IchimokuResolvedInterruption>();
+        List<IchimokuMissingBar>? missingBars = output.IncludeTrace && allowMissingBarMinutes ? [] : null;
+        List<IchimokuResolvedInterruption>? resolvedInterruptions = output.IncludeTrace && allowResolvedInterruptions ? [] : null;
         var traced = false;
+
+        void EndSession(DateOnly date, Candle last)
+        {
+            riskSessions?.Add(new(date, last.AvailableAtUtc, last.Close, lastRiskEquity, lastRiskPeak, riskReason));
+            series?.Add(new(date, openingUsd, lastRiskEquity, tradeCount - priorTradeCount));
+            priorTradeCount = tradeCount;
+            openingUsd = lastRiskEquity;
+            sessionCount++;
+        }
+
         foreach (var inputMinute in source)
         {
             var minute = inputMinute;
@@ -243,7 +293,7 @@ public static class IchimokuReplay
                 if (broker.Account.Reservation is not null)
                     throw new InvalidOperationException($"Engagement actif pendant la minute sans bougie {missingMinutes[0]:O}, contrat {rollSchedule?.ContractId ?? "inconnu"}.");
                 foreach (var missing in missingMinutes)
-                    missingBars.Add(new(missing, now, rollSchedule?.ContractId, "AssumedCompleteSourceNoTrades", "Flat"));
+                    missingBars?.Add(new(missing, now, rollSchedule?.ContractId, "AssumedCompleteSourceNoTrades", "Flat"));
                 // Variante diagnostique : aucune donnée de prix n'est inventée et tout historique d'indicateur est réinitialisé.
                 indicators = new IchimokuIndicators(options.StrategyZone);
                 missingBarResets++;
@@ -268,7 +318,7 @@ public static class IchimokuReplay
                 (!exploratory || bar.OpenTimeUtc <= activeLiquidation))
                 throw new ArgumentException("La liquidation ne peut changer pendant un engagement.");
             if (minute.ResolvedInterruption)
-                resolvedInterruptions.Add(new(bar.OpenTimeUtc, now, rollSchedule?.ContractId));
+                resolvedInterruptions?.Add(new(bar.OpenTimeUtc, now, rollSchedule?.ContractId));
             var snapshot = indicators.Observe(bar, minute.PriorSession, now, minute.ScheduledBreak);
             // Convention exploratoire : la date de liquidation UTC identifie la séance.
             // Un calendrier de marché vérifié devra fournir explicitement la date de séance.
@@ -276,28 +326,29 @@ public static class IchimokuReplay
             if (monitor is not null && riskSession != sessionDate)
             {
                 if (riskSession.HasValue && previous is not null)
-                    riskSessions.Add(new(riskSession.Value, previous.AvailableAtUtc, previous.Close,
-                        lastRiskEquity, lastRiskPeak, riskReason));
+                    EndSession(riskSession.Value, previous);
                 var openingEquity = broker.ProjectedEquityUsd(previous?.Close ?? bar.Open);
                 monitor.BeginDay(sessionDate, openingEquity);
                 riskSession = sessionDate;
                 var openingReason = monitor.Observe(openingEquity);
                 if (openingReason != riskReason)
                 {
-                    riskEvents.Add(new(now, sessionDate, openingReason, openingEquity, monitor.PeakUsd,
+                    drawdownTriggered |= openingReason == "DrawdownLimit";
+                    riskEvents?.Add(new(now, sessionDate, openingReason, openingEquity, monitor.PeakUsd,
                         openingReason is not null && broker.HasPendingOrder));
                     riskReason = openingReason;
                 }
                 broker.SetEntryBlocked(openingReason is not null);
             }
             var reserved = broker.Account.Reservation;
+            var isLong = broker.Account.IsLong;
             var item = broker.Observe(bar, now, previous?.Close ?? bar.Open,
                 snapshot?.Tenkan ?? bar.Close, minute.HighBeforeLow);
             if (broker.AmbiguityReason is { } ambiguity)
-                ambiguities.Add(new(bar.OpenTimeUtc, now, ambiguity));
+                ambiguities?.Add(new(bar.OpenTimeUtc, now, ambiguity));
             if (item is not null)
             {
-                events.Add(item);
+                events?.Add(item);
                 if (item.Execution.Kind == "Filled")
                 {
                     entryPrice = item.FillPrice!.Value;
@@ -310,7 +361,13 @@ public static class IchimokuReplay
                         entryPrice = sameBarEntry;
                         entryAt = now;
                     }
-                    trades.Add(new(reserved!.Contract!, activeExpiry, reserved.Quantity, entryAt, entryPrice!.Value,
+                    // La sortie inclut déjà le glissement. Les frais aller-retour sont déjà déduits du net.
+                    tradeCount++;
+                    netUsd += item.NetUsd!.Value;
+                    transactions?.Add(new(reserved!.Contract!, reserved.Quantity, entryPrice!.Value,
+                        item.FillPrice!.Value, item.NetUsd!.Value, reserved.RoundTripFeesUsd, sessionDate,
+                        entryAt, now, item.Execution.Reason, activeExpiry, isLong));
+                    trades?.Add(new(reserved!.Contract!, activeExpiry, reserved.Quantity, entryAt, entryPrice!.Value,
                         now, item.FillPrice!.Value, item.NetUsd!.Value));
                     entryPrice = null;
                 }
@@ -321,7 +378,8 @@ public static class IchimokuReplay
                 var observedReason = monitor.Observe(equityNow);
                 if (observedReason != riskReason)
                 {
-                    riskEvents.Add(new(now, sessionDate, observedReason, equityNow, monitor.PeakUsd,
+                    drawdownTriggered |= observedReason == "DrawdownLimit";
+                    riskEvents?.Add(new(now, sessionDate, observedReason, equityNow, monitor.PeakUsd,
                         observedReason is not null && broker.HasPendingOrder));
                     riskReason = observedReason;
                 }
@@ -340,10 +398,9 @@ public static class IchimokuReplay
                     var expiry = now.AddMinutes(10);
                     if (expiry > minute.LiquidationBarStartUtc) expiry = minute.LiquidationBarStartUtc;
                     var size = broker.Submit(signal, input, now, expiry, minute.LiquidationBarStartUtc);
-                    decisions.Add(new(now, signal, size));
+                    decisions?.Add(new(now, signal, size));
                     if (size.Quantity > 0)
                     {
-                        isLong = signal.IsLong;
                         activeLiquidation = minute.LiquidationBarStartUtc;
                         activeExpiry = rollSchedule?.ContractId;
                     }
@@ -371,21 +428,13 @@ public static class IchimokuReplay
         if (traceAtUtc.HasValue && !traced)
             throw new InvalidOperationException("Instant de trace absent du flux disponible.");
         if (monitor is not null && riskSession.HasValue && previous is not null)
-            riskSessions.Add(new(riskSession.Value, previous.AvailableAtUtc, previous.Close,
-                lastRiskEquity, lastRiskPeak, riskReason));
+            EndSession(riskSession.Value, previous);
         // Valeur terminale de liquidation projetée, frais et glissement de sortie inclus.
-        var equity = broker.Account.BalanceUsd;
-        if (entryPrice.HasValue)
-        {
-            var size = broker.Account.Reservation!;
-            var tickValue = size.Contract == "ES" ? 12.5m : 1.25m;
-            equity += ((isLong ? previous!.Close - entryPrice.Value : entryPrice.Value - previous!.Close) / 0.25m
-                - options.ExitSlippageTicks) * tickValue * size.Quantity - size.RoundTripFeesUsd;
-        }
-        return new(rollSchedule is null ? "Unknown" : "Provided",
+        var equity = entryPrice.HasValue ? broker.ProjectedEquityUsd(previous!.Close) : broker.Account.BalanceUsd;
+        var report = output.IncludeTrace ? new IchimokuReplayReport(rollSchedule is null ? "Unknown" : "Provided",
             options.StressAmbiguity ? "ExploratoryAdverseExtreme" :
-                exploratory ? "ExploratoryAdverseFirst" : "Strict", broker.AmbiguousMinutes, ambiguities,
-            startUtc, previous?.CloseTimeUtc, broker.Account.BalanceUsd, equity, events, decisions, trades, riskEvents, riskSessions,
+                exploratory ? "ExploratoryAdverseFirst" : "Strict", broker.AmbiguousMinutes, ambiguities!,
+            startUtc, previous?.CloseTimeUtc, broker.Account.BalanceUsd, equity, events!, decisions!, trades!, riskEvents!, riskSessions!,
             broker.Account.Reservation, entryPrice.HasValue)
         {
             MissingBarPolicy = allowMissingBarMinutes ? "DeclaredAbsentFlatReset" : null,
@@ -395,6 +444,9 @@ public static class IchimokuReplay
             ResolvedInterruptionPolicy = allowResolvedInterruptions ? "DeclaredResolvedFlat" : null,
             ResolvedInterruptions = allowResolvedInterruptions ? resolvedInterruptions : null,
             TraceStoppedAtUtc = traced ? traceAtUtc : null
-        };
+        } : null;
+        return new(previous?.CloseTimeUtc, traced ? traceAtUtc : null, broker.Account.BalanceUsd, equity,
+            broker.Account.Reservation, entryPrice.HasValue, tradeCount, netUsd, broker.AmbiguousMinutes,
+            sessionCount, drawdownTriggered, sessionCount > 0 ? lastRiskEquity : null, series, transactions, report);
     }
 }

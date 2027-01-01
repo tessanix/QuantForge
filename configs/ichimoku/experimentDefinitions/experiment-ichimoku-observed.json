@@ -1,0 +1,11 @@
+{
+  "version": "qf.definition.v1",
+  "strategy": "Ichimoku",
+  "mode": "Observed",
+  "stage": "Historical",
+  "protocol": "docs/protocoles/ichimoku/protocole-ichimoku-parite.md",
+  "config": "configs/ichimoku/strategyProfiles/ichimoku-synthetic.json",
+  "inputs": {
+    "data": "data/raw/local/ES-2021-2023.csv"
+  }
+}

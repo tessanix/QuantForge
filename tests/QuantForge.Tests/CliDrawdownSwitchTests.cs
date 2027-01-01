@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Xunit;
 
@@ -9,7 +8,6 @@ public sealed class CliDrawdownSwitchTests
     [Fact]
     public async Task ExplicitFalseDisablesOnlyDrawdownInTheSyntheticBacktest()
     {
-        var root = FindRoot();
         var temporary = Path.Combine(Path.GetTempPath(), "quantforge-drawdown-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
         try
@@ -29,9 +27,9 @@ public sealed class CliDrawdownSwitchTests
                 "2023-03-03,AAA,98,99,96,99,1000000,6000,100,100,100,100,100\n");
 
             await File.WriteAllTextAsync(options, "{" + baseOptions + "}");
-            var enabled = await Run(root, strategy, options, history);
+            var enabled = await RunBacktest(strategy, options, history);
             await File.WriteAllTextAsync(options, "{" + baseOptions + ",\"drawdownLimitEnabled\":false}");
-            var disabled = await Run(root, strategy, options, history);
+            var disabled = await RunBacktest(strategy, options, history);
 
             using var enabledReport = JsonDocument.Parse(enabled);
             using var disabledReport = JsonDocument.Parse(disabled);
@@ -48,33 +46,12 @@ public sealed class CliDrawdownSwitchTests
         }
     }
 
-    private static async Task<string> Run(string root, string strategy, string options, string history)
+    private static async Task<string> RunBacktest(string strategy, string options, string history)
     {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name
-            ?? throw new InvalidOperationException("Configuration de test absente.");
-        var assembly = Path.Combine(root, "src", "QuantForge.Console", "bin", configuration, "net10.0", "QuantForge.Console.dll");
-        var start = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        foreach (var argument in new[] { assembly, "backtest", strategy, options, history }) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Console non démarrée.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException) { process.Kill(entireProcessTree: true); throw; }
-        Assert.True(process.ExitCode == 0, await error);
-        return await output;
-    }
-
-    private static string FindRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "QuantForge.slnx"))) return directory.FullName;
-        throw new DirectoryNotFoundException("Racine QuantForge introuvable.");
+        var definition = SyntheticDefinition.Write(Path.GetDirectoryName(history)!, "ORB", "Backtest", strategy,
+            new { options, data = history });
+        var result = await ConsoleTestRunner.Run("experiment-run", definition);
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        return result.Stdout;
     }
 }

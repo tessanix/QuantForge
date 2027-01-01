@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="src/QuantForge.Application/QuantForge.Application.csproj" />
   <Project Path="src/QuantForge.Core/QuantForge.Core.csproj" />
   <Project Path="src/QuantForge.Console/QuantForge.Console.csproj" />
   <Project Path="tests/QuantForge.Tests/QuantForge.Tests.csproj" />

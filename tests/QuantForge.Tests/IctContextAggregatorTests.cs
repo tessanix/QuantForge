@@ -50,6 +50,79 @@ public sealed class IctContextAggregatorTests
     }
 
     [Fact]
+    public void MissingSlotMustBeNextClosedAndReportedInOrder()
+    {
+        var context = new IctContextAggregator(Calendar(), IctCalendarBasis.Hypothetical);
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteFiveMinutes(Utc(6, 23), Utc(6, 23, 4)));
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteFiveMinutes(Utc(6, 23, 5), Utc(6, 23, 10)));
+        context.SkipIncompleteFiveMinutes(Utc(6, 23), Utc(6, 23, 11));
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteFiveMinutes(Utc(6, 23), Utc(6, 23, 11)));
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteFiveMinutes(Utc(6, 23, 5), Utc(6, 23, 10)));
+        Assert.Throws<ArgumentException>(() => context.Observe(Bar(Utc(6, 23, 5)), Utc(6, 23, 10)));
+        context.SkipIncompleteFiveMinutes(Utc(6, 23, 5), Utc(6, 23, 11));
+        Assert.Null(context.Observe(Bar(Utc(9, 5)), Utc(9, 5, 5)));
+    }
+
+    [Fact]
+    public void ResumeRequiresScheduledSlotAndSkipsOnlyElapsedSlots()
+    {
+        var context = new IctContextAggregator(Calendar(), IctCalendarBasis.Hypothetical);
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteBefore(Utc(7, 5), Utc(7, 5, 5)));
+        Assert.Throws<ArgumentException>(() => context.SkipIncompleteBefore(Utc(9, 5), Utc(6, 23, 10)));
+        Assert.Null(context.Observe(Bar(Utc(6, 23)), Utc(6, 23, 5)));
+        context.SkipIncompleteBefore(Utc(9, 5, 5), Utc(9, 5, 10));
+        Assert.Throws<ArgumentException>(() => context.Observe(Bar(Utc(9, 5)), Utc(9, 5, 10)));
+        Assert.Null(context.Observe(Bar(Utc(9, 5, 5)), Utc(9, 5, 10)));
+        context.SkipIncompleteBefore(Utc(9, 5, 10), Utc(9, 5, 15));
+        Assert.Null(context.Observe(Bar(Utc(9, 5, 10)), Utc(9, 5, 15)));
+    }
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 55)]
+    [InlineData(7, 5)]
+    public void GapInvalidatesOnlyAffectedReferencesUntilTheirNextCompletePeriod(int hour, int minute)
+    {
+        // Minuit à New York correspond à 05 h UTC et le premier nouvel ancrage H4 à 07 h UTC.
+        IctContextSession Session(int day, bool starts, bool ends) =>
+            new(new DateOnly(2023, 1, day), Utc(day, 5), Utc(day, 7, 10), Utc(day, 4), starts, ends, []);
+        var context = new IctContextAggregator(
+            [Session(6, true, true), Session(9, true, false), Session(10, false, false),
+             Session(11, false, true), Session(16, true, true), Session(23, true, false)],
+            IctCalendarBasis.Hypothetical);
+        IctContextSnapshot? EndOfDay(int day)
+        {
+            IctContextSnapshot? result = null;
+            for (var start = Utc(day, 5); start < Utc(day, 7, 10); start = start.AddMinutes(5))
+            {
+                if (start == Utc(9, hour, minute))
+                {
+                    context.SkipIncompleteFiveMinutes(start, start.AddMinutes(5));
+                    result = null;
+                }
+                else result = context.Observe(Bar(start), start.AddMinutes(5));
+            }
+            return result;
+        }
+
+        Assert.Null(EndOfDay(6));
+        Assert.Null(EndOfDay(9));
+        Assert.Null(EndOfDay(10));
+        var current = EndOfDay(11);
+        Assert.NotNull(current);
+        Assert.Equal(Utc(10, 5), current.PreviousDay.OpenTimeUtc);
+        Assert.Null(current.EarlierDay);
+        Assert.Equal(Utc(6, 5), current.PreviousWeek.OpenTimeUtc);
+        Assert.Null(EndOfDay(16));
+        var recovered = EndOfDay(23);
+        Assert.NotNull(recovered);
+        Assert.Equal(Utc(16, 5), recovered.PreviousWeek.OpenTimeUtc);
+        Assert.Equal(Utc(11, 5), recovered.EarlierDay!.OpenTimeUtc);
+        Assert.Equal(Utc(23, 7), recovered.PartialH4.OpenTimeUtc);
+        Assert.Equal(Utc(23, 5), recovered.SinceMidnight.OpenTimeUtc);
+    }
+
+    [Fact]
     public void RejectsUnattestedWeekStartAndLateSchedule()
     {
         var sessions = Calendar();

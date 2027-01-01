@@ -57,6 +57,17 @@ public sealed class IctPositionExit
         _liquidationAtUtc = liquidationAtUtc.ToUniversalTime();
     }
 
+    /// <summary>Décale l'ouverture attendue après une lacune déclarée, sans toucher aux protections.</summary>
+    internal void ResumeAfterGap(DateTimeOffset nextOpenUtc)
+    {
+        nextOpenUtc = nextOpenUtc.ToUniversalTime();
+        if (IsClosed || _activeOpenUtc.HasValue || !_lastDecisionUtc.HasValue ||
+            nextOpenUtc <= _expectedOpenUtc || nextOpenUtc.UtcTicks % TimeSpan.TicksPerMinute != 0)
+            throw new ArgumentException("Reprise ICT hors séquence.", nameof(nextOpenUtc));
+        if (nextOpenUtc > _liquidationAtUtc) throw new InvalidOperationException("Liquidation manquée.");
+        _expectedOpenUtc = nextOpenUtc;
+    }
+
     /// <summary>Premier prix observé de la minute ; la liquidation a priorité à son heure prévue.</summary>
     public IctExitEvent? ObserveOpen(DateTimeOffset atUtc, decimal price)
     {

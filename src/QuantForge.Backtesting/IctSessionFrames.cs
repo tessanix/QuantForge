@@ -10,13 +10,14 @@ public static class IctSessionFrames
 
     /// <summary>
     /// Le calendrier est une hypothèse fournie, non une attestation. Les pauses internes
-    /// ne sont pas encore raccordées ; les minutes et semaines incomplètes sont refusées.
+    /// ne sont pas raccordées. Seuls les trous internes hors liquidation sont optionnels.
     /// </summary>
     public static IEnumerable<IctReplayFrame> Prepare(
         IEnumerable<Candle> source,
         IReadOnlyList<IctContextSession> sessions,
         IctCalendarBasis basis,
-        string expiryId
+        string expiryId,
+        bool allowMissingMinutes = false
     ) {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(sessions);
@@ -37,6 +38,8 @@ public static class IctSessionFrames
                 throw new InvalidDataException("Liquidation ICT hors séance.");
             IctEntryInputs? ContextAtClose(Candle m5)
             {
+                if (allowMissingMinutes)
+                    context.SkipIncompleteBefore(m5.OpenTimeUtc, m5.AvailableAtUtc);
                 if (context.Observe(m5, m5.AvailableAtUtc) is not { } snapshot) return null;
                 return new IctEntryInputs(snapshot.CurrentM5, snapshot.PartialH4, snapshot.PreviousDay,
                     snapshot.EarlierDay, snapshot.PreviousWeek, snapshot.SinceMidnight, 0m,
@@ -45,6 +48,10 @@ public static class IctSessionFrames
             }
             for (var start = session.OpenUtc; start < session.CloseUtc; start = start.AddMinutes(1))
             {
+                if (allowMissingMinutes && hasNext && rows.Current is { } next &&
+                    next.OpenTimeUtc > start && next.OpenTimeUtc < session.CloseUtc &&
+                    start != session.OpenUtc && start != liquidation)
+                    continue;
                 if (!hasNext || rows.Current is null || rows.Current.OpenTimeUtc != start)
                     throw new InvalidDataException($"Minute ICT manquante ou inattendue : {start:O}.");
                 var bar = rows.Current;

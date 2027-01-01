@@ -29,39 +29,25 @@ public sealed class IchimokuScheduledBreakGuardTests
         new([new("ESH4", _start.AddDays(-1), end, _start.AddDays(-1))]);
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(1441)]
-    public void PendingOrderIsRejectedBeforeAResumeBarCanFillIt(int minutesAfterSignal)
+    [InlineData(false, 2)]
+    [InlineData(false, 1441)]
+    [InlineData(true, 3)]
+    [InlineData(true, 1442)]
+    public void BreakRejectsActiveCommitmentBeforeResumeExecution(bool filled, int minutesAfterSignal)
     {
-        var prefix = WarmupAndSignal().ToArray();
+        var prefix = WarmupAndSignal().ToList();
+        if (filled) prefix.Add(Frame(_signalAt.AddMinutes(1), 101, 101, 100.5m, 101));
         var before = IchimokuReplay.Run(prefix, _options);
         Assert.NotNull(before.FinalReservation);
-        Assert.False(before.HasOpenPosition);
+        Assert.Equal(filled, before.HasOpenPosition);
         Assert.Empty(before.Trades);
 
         var resume = _signalAt.AddMinutes(minutesAfterSignal);
-        var rows = prefix.Append(Frame(resume, 101, 101, 100.5m, 101, scheduledBreak: true));
+        var bar = filled
+            ? Frame(resume, 101, 109, 101, 108.5m, scheduledBreak: true)
+            : Frame(resume, 101, 101, 100.5m, 101, scheduledBreak: true);
         var error = Assert.Throws<InvalidOperationException>(() =>
-            IchimokuReplay.Run(rows, _options, Schedule(resume.AddMinutes(1)), requireFlatAtBreak: true));
-        Assert.Contains("Engagement actif", error.Message);
-        Assert.Contains(resume.ToString("O"), error.Message);
-        Assert.Contains("contrat ESH4", error.Message);
-    }
-
-    [Theory]
-    [InlineData(3)]
-    [InlineData(1442)]
-    public void OpenPositionIsRejectedBeforeAResumeBarCanCloseIt(int minutesAfterSignal)
-    {
-        var prefix = WarmupAndSignal().Append(Frame(_signalAt.AddMinutes(1), 101, 101, 100.5m, 101)).ToArray();
-        var before = IchimokuReplay.Run(prefix, _options);
-        Assert.True(before.HasOpenPosition);
-        Assert.Empty(before.Trades);
-
-        var resume = _signalAt.AddMinutes(minutesAfterSignal);
-        var rows = prefix.Append(Frame(resume, 101, 109, 101, 108.5m, scheduledBreak: true));
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            IchimokuReplay.Run(rows, _options, Schedule(resume.AddMinutes(1)), requireFlatAtBreak: true));
+            IchimokuReplay.Run(prefix.Append(bar), _options, Schedule(resume.AddMinutes(1)), requireFlatAtBreak: true));
         Assert.Contains("Engagement actif", error.Message);
         Assert.Contains(resume.ToString("O"), error.Message);
         Assert.Contains("contrat ESH4", error.Message);

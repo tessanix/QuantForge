@@ -35,6 +35,9 @@ public sealed class EsMissingBarEvidenceTests
                     new(2023, 12, 13, 0, 0, 0, TimeSpan.Zero), hash)]);
         }
 
+        public void AssertRejected() => Assert.Throws<InvalidDataException>(() =>
+            EsMissingBarEvidence.Validate(Expected(), Path, EsMissingBarEvidence.RequiredAssumption, Manifest()));
+
         public void Dispose() => Directory.Delete(Path, recursive: true);
     }
 
@@ -92,11 +95,11 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         temp.Write(Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         temp.Write(Prior.Replace(",Y,Y,~,", ",N,Y,~,"), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         temp.Write(Prior.Replace(",Y,Y,~,", ",~,Y,~,"), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Theory]
@@ -108,8 +111,7 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         temp.Write(Prior.Replace(",7,1,0,Y,", $",{action},1,0,Y,"), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(
-            Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Fact]
@@ -123,10 +125,10 @@ public sealed class EsMissingBarEvidenceTests
         var result = EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest());
         Assert.Equal("2023-12-12T04:21:00.000000000Z", result[_minute].LastStatusReceivedUtc);
         temp.Write(Prior, atStart.Replace("04:21:00.000000000Z", "04:21:00.000000001Z"), atEnd);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         var beforeEnd = atEnd.Replace("04:22:00.000000000Z", "04:21:59.999999999Z");
         temp.Write(Prior, beforeEnd);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Theory]
@@ -138,7 +140,7 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         temp.Write(Prior.Replace("2023-12-12T00:00:00.000000000Z", timestamp), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Fact]
@@ -146,11 +148,11 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         temp.Write(Prior, Prior);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         temp.Write(Later, Prior);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         temp.Write(Prior.Replace("2023-12-11T23:00:00.000000000Z", "2023-12-12T00:00:00.000000001Z"), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Theory]
@@ -164,7 +166,7 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         temp.Write(Prior.Replace(original, replacement), Later);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Fact]
@@ -172,9 +174,9 @@ public sealed class EsMissingBarEvidenceTests
     {
         using var temp = new StatusDirectory();
         var file = temp.Write(Prior, Later.Replace(",17077,", ",17078,"));
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
         File.WriteAllLines(file, ["wrong", Prior]);
-        Assert.Throws<InvalidDataException>(() => EsMissingBarEvidence.Validate(Expected(), temp.Path, EsMissingBarEvidence.RequiredAssumption, temp.Manifest()));
+        temp.AssertRejected();
     }
 
     [Fact]

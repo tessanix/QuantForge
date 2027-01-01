@@ -168,27 +168,17 @@ public sealed class IchimokuMissingBarReplayTests
         Assert.Equal(1, report.MissingBarResets);
     }
 
-    [Fact]
-    public void MissingMinuteRejectsPendingOrder()
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 3)]
+    public void MissingMinuteRejectsActiveCommitment(bool filled, int resumeMinute)
     {
-        var prefix = WarmupAndSignal().ToArray();
+        var prefix = WarmupAndSignal().ToList();
+        if (filled) prefix.Add(Frame(_signalAt.AddMinutes(1), 101, 101, 100.5m, 101));
         var beforeGap = IchimokuReplay.Run(prefix, _options);
         Assert.NotNull(beforeGap.FinalReservation);
-        Assert.False(beforeGap.HasOpenPosition);
-        var rows = prefix.Append(Frame(_signalAt.AddMinutes(2), 101, 101, 100.5m, 101, missingBarBefore: true));
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            IchimokuReplay.Run(rows, _options, allowMissingBarMinutes: true));
-        Assert.Contains("Engagement actif", error.Message);
-    }
-
-    [Fact]
-    public void MissingMinuteRejectsOpenPosition()
-    {
-        var prefix = WarmupAndSignal().Append(Frame(_signalAt.AddMinutes(1), 101, 101, 100.5m, 101)).ToArray();
-        var beforeGap = IchimokuReplay.Run(prefix, _options);
-        Assert.NotNull(beforeGap.FinalReservation);
-        Assert.True(beforeGap.HasOpenPosition);
-        var rows = prefix.Append(Frame(_signalAt.AddMinutes(3), 101, 101, 100.5m, 101, missingBarBefore: true));
+        Assert.Equal(filled, beforeGap.HasOpenPosition);
+        var rows = prefix.Append(Frame(_signalAt.AddMinutes(resumeMinute), 101, 101, 100.5m, 101, missingBarBefore: true));
         var error = Assert.Throws<InvalidOperationException>(() =>
             IchimokuReplay.Run(rows, _options, allowMissingBarMinutes: true));
         Assert.Contains("Engagement actif", error.Message);

@@ -22,9 +22,22 @@ public sealed class FuturesAccount(decimal initialUsd)
     {
         if (mark <= 0m) throw new ArgumentOutOfRangeException(nameof(mark));
         if (_entry is null || _reservation is null) return BalanceUsd;
-        var tickValue = _reservation.Contract == "ES" ? 12.5m : 1.25m;
         var ticks = (_isLong ? mark - _entry.Value : _entry.Value - mark) / 0.25m;
-        return BalanceUsd + ticks * tickValue * _reservation.Quantity - _reservation.RoundTripFeesUsd;
+        return BalanceUsd + ticks * TickValueUsd(_reservation) * _reservation.Quantity - _reservation.RoundTripFeesUsd;
+    }
+
+    private static decimal TickValueUsd(FuturesSizingResult size) => size.Contract == "ES" ? 12.5m : 1.25m;
+
+    /// <summary>
+    /// Valeur projetée en USD au cours brut reçu. EquityUsd a déjà déduit les frais aller-retour.
+    /// Une réservation sans exécution ne supporte ni frais ni glissement projetés.
+    /// </summary>
+    internal decimal ProjectedEquityUsd(decimal mark, int exitSlippageTicks)
+    {
+        var equity = EquityUsd(mark);
+        if (_entry is null || _reservation is null) return equity;
+        ArgumentOutOfRangeException.ThrowIfNegative(exitSlippageTicks);
+        return equity - exitSlippageTicks * TickValueUsd(_reservation) * _reservation.Quantity;
     }
 
     internal FuturesSizingResult Reserve(IchimokuSignal signal, FuturesRiskInput assumptions)
@@ -73,9 +86,8 @@ public sealed class FuturesAccount(decimal initialUsd)
         if (_reservation is null || _entry is null || price <= 0 || price % 0.25m != 0 ||
             exitSlippageTicks < 0)
             throw new InvalidOperationException("Sortie sans position valide.");
-        var tickValue = _reservation.Contract == "ES" ? 12.5m : 1.25m;
         var ticks = (_isLong ? price - _entry.Value : _entry.Value - price) / 0.25m;
-        var net = (ticks - exitSlippageTicks) * tickValue * _reservation.Quantity
+        var net = (ticks - exitSlippageTicks) * TickValueUsd(_reservation) * _reservation.Quantity
             - _reservation.RoundTripFeesUsd;
         BalanceUsd += net;
         _reservation = null;

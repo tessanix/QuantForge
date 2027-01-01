@@ -48,6 +48,65 @@ public sealed class IctReplayEngineTests
     }
 
     [Fact]
+    public void DirectContextCoveringMissingPricesCannotTriggerAnEntryAfterWarmup()
+    {
+        var engine = Engine(allowMissingMinutes: true);
+        engine.Observe(new(Minute(_start.AddMinutes(-3), 100, 100, 100, 100), _date, _liquidation));
+        var bars = WarmupBars();
+        foreach (var bar in bars.SkipLast(1)) engine.Observe(new(bar, _date, _liquidation));
+        var m5 = Aggregate(bars.TakeLast(5).ToArray());
+        engine.Observe(new(bars[^1], _date, _liquidation, Context(m5, bars)));
+        var result = engine.Snapshot();
+        Assert.False(result.HasPendingOrder);
+        Assert.Equal("ContextUnavailable", Assert.Single(result.Decisions).Refusal);
+    }
+
+    [Fact]
+    public void GapCancelsPendingEntryBeforeTheNextPrice()
+    {
+        var engine = Engine(allowMissingMinutes: true);
+        var bars = WarmupBars();
+        foreach (var bar in bars.SkipLast(1)) engine.Observe(new(bar, _date, _liquidation));
+        var m5 = Aggregate(bars.TakeLast(5).ToArray());
+        engine.Observe(new(bars[^1], _date, _liquidation, Context(m5, bars)));
+        var resume = m5.CloseTimeUtc.AddMinutes(2);
+        engine.Observe(new(Minute(resume, 130, 130, 130, 130), _date, _liquidation));
+        var result = engine.Snapshot();
+        Assert.False(result.HasPendingOrder);
+        Assert.False(result.HasOpenPosition);
+        Assert.Equal("Cancelled", Assert.Single(result.Events).Kind);
+        var gap = Assert.Single(result.MissingMinuteGaps!);
+        Assert.True(gap.EntryPending);
+        Assert.Equal(m5.CloseTimeUtc, gap.StartUtc);
+        Assert.Equal(resume, gap.ResumedAtUtc);
+        Assert.Null(gap.ContextReadyAtUtc);
+    }
+
+    [Fact]
+    public void GapKeepsProtectionUnderDrawdownLockAndUsesFirstObservedPrice()
+    {
+        var engine = Engine(allowMissingMinutes: true);
+        var bars = WarmupBars();
+        foreach (var bar in bars.SkipLast(1)) engine.Observe(new(bar, _date, _liquidation));
+        var m5 = Aggregate(bars.TakeLast(5).ToArray());
+        engine.Observe(new(bars[^1], _date, _liquidation, Context(m5, bars)));
+        for (var i = 0; i < 2; i++)
+            engine.Observe(new(Minute(m5.CloseTimeUtc.AddMinutes(i), 130, 130, 130, 130), _date, _liquidation));
+        Assert.Contains(engine.Snapshot().RiskEvents, e => e.Reason == "DrawdownLimit");
+        var resume = m5.CloseTimeUtc.AddMinutes(8);
+        engine.Observe(new(Minute(resume, 95, 95, 94, 95), _date, _liquidation));
+        var result = engine.Snapshot();
+        var gap = Assert.Single(result.MissingMinuteGaps!);
+        Assert.True(gap.PositionOpen);
+        Assert.True(gap.ActiveStop > 95);
+        var exit = Assert.Single(result.Events, e => e.Kind == "Closed");
+        Assert.Equal("Stop", exit.Reason);
+        Assert.Equal(resume, exit.AtUtc);
+        Assert.Equal(94.75m, exit.Price);
+        Assert.Equal(0m, result.ReservedRiskUsd);
+    }
+
+    [Fact]
     public void RejectsGapAndPreservesIncompleteStatus()
     {
         var engine = Engine();
@@ -101,23 +160,17 @@ public sealed class IctReplayEngineTests
         Assert.Throws<InvalidOperationException>(() => engine.Finish(ambiguous.CloseTimeUtc));
     }
 
-    [Fact]
-    public void RefusesToCombineDifferentExpiriesInAContinuousReplay()
+    [Theory]
+    [InlineData("ESH3", "ESM3", 0)]
+    [InlineData(null, null, 1)]
+    public void RejectsExpiryOrLiquidationChangeWithinSession(
+        string? firstExpiry, string? nextExpiry, int liquidationShiftMinutes)
     {
         var engine = Engine();
-        engine.Observe(new(Minute(_start, 100, 101, 99, 100), _date, _liquidation, ExpiryId: "ESH3"));
-        Assert.Throws<ArgumentException>(() => engine.Observe(new(
-            Minute(_start.AddMinutes(1), 100, 101, 99, 100), _date, _liquidation, ExpiryId: "ESM3")));
-        Assert.False(engine.Snapshot().Complete);
-    }
-
-    [Fact]
-    public void RefusesChangingLiquidationWithinTheSameSession()
-    {
-        var engine = Engine();
-        engine.Observe(new(Minute(_start, 100, 101, 99, 100), _date, _liquidation));
-        Assert.Throws<ArgumentException>(() => engine.Observe(new(
-            Minute(_start.AddMinutes(1), 100, 101, 99, 100), _date, _liquidation.AddMinutes(1))));
+        engine.Observe(new(Minute(_start, 100, 101, 99, 100), _date, _liquidation, ExpiryId: firstExpiry));
+        var next = new IctReplayFrame(Minute(_start.AddMinutes(1), 100, 101, 99, 100),
+            _date, _liquidation.AddMinutes(liquidationShiftMinutes), ExpiryId: nextExpiry);
+        Assert.Throws<ArgumentException>(() => engine.Observe(next));
         Assert.False(engine.Snapshot().Complete);
     }
 
@@ -222,9 +275,9 @@ public sealed class IctReplayEngineTests
         Assert.True(engine.Finish(bar.CloseTimeUtc).Complete);
     }
 
-    private static IctReplayEngine Engine(bool enabled = true) => new(_es,
+    private static IctReplayEngine Engine(bool enabled = true, bool allowMissingMinutes = false) => new(_es,
         new IctReplaySettings(50000, 250, 10000, 1000, 4, 1, 1,
-            new IctRiskLimits(1000, 2000, 0.00001m, enabled)));
+            new IctRiskLimits(1000, 2000, 0.00001m, enabled)) { AllowMissingMinutes = allowMissingMinutes });
 
     private static List<Candle> WarmupBars()
     {
@@ -261,6 +314,12 @@ public sealed class IctReplayEngineTests
         bars[^1].AvailableAtUtc, bars[0].Open, bars.Max(x => x.High), bars.Min(x => x.Low),
         bars[^1].Close, bars.Sum(x => x.Volume));
 
-    private static Candle Minute(DateTimeOffset start, decimal open, decimal high, decimal low, decimal close) =>
+    private static Candle Minute(
+        DateTimeOffset start,
+        decimal open,
+        decimal high,
+        decimal low,
+        decimal close
+    ) =>
         new(_es, start, start.AddMinutes(1), start.AddMinutes(1), open, high, low, close, 1);
 }

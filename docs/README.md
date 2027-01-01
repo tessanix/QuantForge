@@ -1,28 +1,33 @@
 # Documentation QuantForge
 
-Cet index regroupe les points d'entrée par usage. Les fiches historiques, protocoles figés et rapports sont conservés à leur emplacement : leurs liens et empreintes participent à la traçabilité. Les données de marché et rapports détaillés restent locaux dans `data/` et `results/`, exclus de Git.
+Pour démarrer, lire le [README du projet](../README.md). Pour reprendre les travaux, consulter la [fiche de reprise](reprise.md), le [pilotage](pilotage.md) et les [conventions C#](conventions-csharp.md).
 
-## Reprendre le projet
+## Utiliser et maintenir la plateforme
 
-- [Mémoire et décisions d'architecture](pilotage.md) ; [conventions C#](conventions-csharp.md).
-- [Revue d'architecture actuelle](revue-architecture-etat.md) : limites et priorités de consolidation.
-- [Journal de coordination](sprint-01.md) : chronologie des vagues, à lire depuis les entrées récentes pour connaître l'état actuel.
+| Besoin | Document |
+|---|---|
+| Trouver une commande, un script ou un contrôle complémentaire | [Catalogue des commandes](guides/commandes.md) |
+| Définir un essai, explorer une grille, lire ou rejouer un résultat | [Campagnes et rapports](guides/campagnes.md) |
+| Comprendre les responsabilités, les réservations et les contrôles de parité | [Architecture](architecture-backtests.md) |
+| Acquérir et préparer les observations | [Sources de marché](donnees/sources-marche.md) et [format des données](guides/format-donnees-backtest.md) |
+| Évaluer l’identité des contrats et les horaires | [Reconstruction ES](donnees/reconstruction-es-2021-2023.md), [comparaison Databento](donnees/comparaison-databento-es.md) et [calendrier CME](donnees/calendrier-cme.md) |
+| Comprendre une interruption ou une minute absente | [Diagnostics ES](donnees/lacunes-interruptions.md) et [règle ICT](protocoles/ict/regle-lacunes-calendriers.md) |
+| Vérifier une exécution sur un autre moteur | [Sondes synthétiques LEAN](guides/lean.md) |
 
-## Recherche Ichimoku ES 53
+Pour le parcours pédagogique, consulter la [feuille de route](learning/roadmap.md), le [mentorat](learning/mentor.md) et la [progression](learning/progression.md).
 
-- [Décision de recherche](decision-recherche-ichimoku-es53.md) : résultats exploratoires, coûts et réserves.
-- [Scénarios petit compte](resultats-petit-compte-ichimoku.md) et leur [protocole figé](protocole-petit-compte-ichimoku.md).
-- [Étude des instruments et courtiers](etude-instruments-courtiers.md) : pistes à comparer, sans choix définitif ni connexion réelle.
-- [Protocole de validation](protocole-validation-ichimoku.md), [sensibilité aux coûts](sensibilite-ichimoku-2021-2023.md) et [étude des limites de risque](risque-ichimoku-2021-2023.md).
-- [Reconstruction ES](reconstruction-es-2021-2023.md), [format commun des bougies](format-donnees-backtest.md) et [comparaisons Databento](comparaison-databento-es.md).
-- [Calendrier et lacunes](suivi-variante-seances-lacunes.md), [interruptions résolues](suivi-interruptions-resolues.md) et [audit des interruptions](audit-interruptions-intraminute.md).
-- [Audit Julia](audit-julia-10.md) et [fiches des stratégies historiques](strategies-julia-10.md) : contexte des adaptations, sans preuve de reproduction exacte.
+## Stratégies et protocoles
 
-## Autres expériences et outils
+| Famille | Mode individuel | Grille |
+|---|---|---|
+| [ORB actions](recherche/orb.md) | [Exemple synthétique](protocoles/orb/historique-synthetique.md) | [Contrôle de parité](protocoles/orb/protocole-orb-grille-v1.md) |
+| [ICT causal](recherche/ict.md) | [Règles de signal et de risque](protocoles/ict/protocole-ict-causal-v1.md) | [Blocs longs](protocoles/ict/protocole-ict-long.md) |
+| [Ichimoku ES 53](recherche/ichimoku.md) | [Reconstruction et validation](protocoles/ichimoku/protocole-validation-ichimoku.md) | [Profils et hypothèses](protocoles/ichimoku/protocole-ichimoku-parite.md) |
 
-- [Recherche actions intrajournalières](recherche-strategies-intraday.md), [comparaison ORB](comparaison-orb.md) et [historique synthétique](historique-synthetique.md).
-- [Protocole Alpaca](protocole-alpaca.md) ; [données de la vague 7](data-07.md).
-- [Protocole vague 8](protocole-08.md) ; [protocole vague 9](protocole-09.md), [VWAP](vwap-09.md) et [repli en tendance](pullback-09.md).
-- [Sonde LEAN](lean-proof.md) et [écarts LEAN](lean-gap-review.md) : intégration distincte de la solution principale.
+Les [instruments](recherche/financement.md#instruments) et le [financement](recherche/financement.md#financement) restent ouverts. Vérifier les conditions commerciales avant de les utiliser.
 
-Les autres fichiers de ce répertoire détaillent les sources, règles ou résultats des expériences et sont reliés depuis ces points d'entrée. Un document de préparation ou une entrée ancienne du journal décrit l'état connu à sa rédaction : consulter les suivis récents avant d'en faire une priorité actuelle.
+## Protocoles et rejeux
+
+Contrôler les sources [Alpaca](protocoles/donnees/protocole-alpaca.md) ou [CME](protocoles/donnees/protocole-dates-cme-statistiques.md) pour les études sur observations de marché. Les simulations synthétiques utilisent les fichiers fournis dans le dépôt. Le projet peut démarrer avec un dossier de résultats vide.
+
+Conserver chaque nouvelle campagne et ses justificatifs ensemble. Pour reproduire un essai, préserver les données, le code, les binaires, les plans et les protocoles utilisés. Une modification de chemin ou de contenu peut empêcher le rejeu strict. Les [contrôles de parité](architecture-backtests.md#contrôles-de-parité) utilisent des entrées courantes.

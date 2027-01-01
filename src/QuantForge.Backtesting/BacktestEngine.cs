@@ -1,3 +1,4 @@
+using QuantForge.Backtesting.Exploration;
 using QuantForge.Core;
 using QuantForge.Core.Indicators;
 using QuantForge.Core.Market;
@@ -48,6 +49,17 @@ public static class BacktestEngine
         SessionSchedule? fixedSchedule,
         IntradayPlan? plan = null
     ) {
+        return Replay(settings, options, source, fixedSchedule, plan, null)!;
+    }
+
+    internal static BacktestReport? Replay(
+        OpeningRangeBreakoutSettings settings,
+        BacktestOptions options,
+        IEnumerable<HistoryRow> source,
+        SessionSchedule? fixedSchedule,
+        IntradayPlan? plan,
+        EquityReduction? reduction
+    ) {
         settings.Validate();
         plan?.Validate();
         if (options.InitialUsd <= 0 || options.SlippageBps is < 0 or >= 10000)
@@ -65,7 +77,7 @@ public static class BacktestEngine
         var guard = new LossLimitMonitor(equity, options.UsdPerEur, options.DailyLossEur,
             options.WeeklyLossEur, options.DrawdownFraction, options.DrawdownLimitEnabled);
         var history = new Dictionary<string, DailyMarketHistory>(StringComparer.Ordinal);
-        var sessions = new List<SessionReport>();
+        List<SessionReport>? sessions = reduction is null ? [] : null;
         var rows = source.ToArray();
         if (rows.Zip(rows.Skip(1)).Any(p => p.First.Date > p.Second.Date))
             throw new ArgumentException("Les séances doivent être chronologiques.");
@@ -117,12 +129,16 @@ public static class BacktestEngine
                     AllowEntries = weeklyEntries is null || weeklyEntries.Contains(group.Key)
                 };
                 guard.BeginDay(group.Key, equity);
-                var report = SyntheticSession.Run(settings, scenario, guard);
-                settlement?.RecordSales(report.UnsettledUsd);
-                report = report with { InitialUsd = equity, UnsettledUsd = report.UnsettledUsd + pending };
-                sessions.Add(report);
+                var result = SyntheticSession.Replay(settings, scenario, guard, null, null, reduction);
+                settlement?.RecordSales(result.UnsettledUsd);
+                var unsettled = result.UnsettledUsd + pending;
+                if (result.Report is { } report)
+                    sessions!.Add(report with { InitialUsd = equity, UnsettledUsd = unsettled });
 
-                equity = report.AvailableCashUsd + report.UnsettledUsd;
+                // Les ventes non réglées restent incluses dans la valeur du compte.
+                var closing = result.AvailableCashUsd + unsettled;
+                reduction?.EndSession(group.Key, equity, closing, result.NetUsd);
+                equity = closing;
             }
 
             // Today's total volume, extrema and last print enter only tomorrow's indicators.
@@ -135,7 +151,12 @@ public static class BacktestEngine
             count++;
         }
 
-        if (sessions.Count == 0) throw new ArgumentException("Historique insuffisant après amorçage.");
+        if (reduction is not null)
+        {
+            reduction.Finish(count, equity);
+            return null;
+        }
+        if (sessions is not { Count: > 0 }) throw new ArgumentException("Historique insuffisant après amorçage.");
         return new BacktestReport(settings, options, count - sessions.Count, equity, Performance.Calculate(sessions),
             sessions);
     }

@@ -27,13 +27,25 @@ public sealed record EsResolvedInterruptionProof(
 /// </summary>
 public static class EsResolvedInterruption
 {
+    public static EsResolvedInterruptionProof Verify(
+        EsReplaySession session,
+        DateTimeOffset minuteStartUtc,
+        DateTimeOffset availableAtUtc,
+        IReadOnlyList<EsInterruptionStatus> statuses
+    ) => EsInterruptionTimeline.Verify(session, minuteStartUtc, availableAtUtc, statuses,
+        allowEqualEvents: false);
+}
+
+internal static class EsInterruptionTimeline
+{
     private static readonly Regex _timestamp = new(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{9}Z$", RegexOptions.CultureInvariant);
 
     public static EsResolvedInterruptionProof Verify(
         EsReplaySession session,
         DateTimeOffset minuteStartUtc,
         DateTimeOffset availableAtUtc,
-        IReadOnlyList<EsInterruptionStatus> statuses
+        IReadOnlyList<EsInterruptionStatus> statuses,
+        bool allowEqualEvents
     ) {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(statuses);
@@ -67,8 +79,7 @@ public static class EsResolvedInterruption
                 prior = status;
             }
             else if (string.CompareOrdinal(status.EventUtc, end) < 0 &&
-                (string.CompareOrdinal(status.EventUtc, start) >= 0 ||
-                 string.CompareOrdinal(status.ReceivedUtc, end) < 0))
+                (string.CompareOrdinal(status.EventUtc, start) >= 0 || string.CompareOrdinal(status.ReceivedUtc, end) < 0))
                 relevant.Add(status);
         }
 
@@ -76,8 +87,10 @@ public static class EsResolvedInterruption
             string.CompareOrdinal(prior.EventUtc, sessionOpen) < 0 ||
             string.CompareOrdinal(prior.ReceivedUtc, sessionOpen) < 0 ||
             string.CompareOrdinal(prior.EventUtc, start) > 0 || prior.EventUtc != latestPriorEvent ||
-            statuses.Count(status => status.EventUtc == prior.EventUtc &&
-                string.CompareOrdinal(status.ReceivedUtc, start) <= 0) != 1)
+            !(allowEqualEvents
+                ? EsEqualEventInterruption.HasValidPriorEvent(statuses, prior, sessionOpen, start, Boundary(session.OpenUtc.AddMinutes(1)))
+                : statuses.Count(status => status.EventUtc == prior.EventUtc &&
+                    string.CompareOrdinal(status.ReceivedUtc, start) <= 0) == 1))
             throw new InvalidDataException("Statut Trading préalable à la minute non établi.");
         if (relevant.Count is not (2 or 3))
             throw new InvalidDataException("Une interruption et une reprise uniques sont requises.");
@@ -87,13 +100,28 @@ public static class EsResolvedInterruption
             resume.Action != "7" || resume.IsTrading != "Y" ||
             (relevant.Count == 3 && (relevant[1].Action != "6" || relevant[1].IsTrading != "Y")))
             throw new InvalidDataException("Transition d'interruption ou de reprise non prise en charge.");
-        string precedingReceived = start;
-        foreach (var status in relevant)
+
+        var equalPair = allowEqualEvents && relevant.Count == 3 && relevant[1].EventUtc == resume.EventUtc;
+        if (equalPair)
         {
-            if (string.CompareOrdinal(status.EventUtc, precedingReceived) <= 0 ||
-                string.CompareOrdinal(status.ReceivedUtc, end) >= 0)
-                throw new InvalidDataException("Ordre causal ou bornes intraminute non établis.");
-            precedingReceived = status.ReceivedUtc;
+            var indication = relevant[1];
+            if (string.CompareOrdinal(halt.EventUtc, start) <= 0 ||
+                string.CompareOrdinal(indication.EventUtc, halt.EventUtc) <= 0 ||
+                string.CompareOrdinal(indication.ReceivedUtc, halt.ReceivedUtc) <= 0 ||
+                string.CompareOrdinal(resume.ReceivedUtc, indication.ReceivedUtc) <= 0 ||
+                string.CompareOrdinal(resume.ReceivedUtc, end) >= 0)
+                throw new InvalidDataException("Ordre de reprise ou bornes intraminute non établis.");
+        }
+        else
+        {
+            var precedingReceived = start;
+            foreach (var status in relevant)
+            {
+                if (string.CompareOrdinal(status.EventUtc, precedingReceived) <= 0 ||
+                    string.CompareOrdinal(status.ReceivedUtc, end) >= 0)
+                    throw new InvalidDataException("Ordre causal ou bornes intraminute non établis.");
+                precedingReceived = status.ReceivedUtc;
+            }
         }
         return new(minuteStartUtc, availableAtUtc, prior, relevant.ToArray());
     }

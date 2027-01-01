@@ -14,8 +14,13 @@ public sealed class IctFuturesBrokerTests
     private static IctFuturesOrder Order(FuturesRiskInput? risk = null) => new(
         risk ?? _risk, 1, _decision, _decision.AddMinutes(5), _decision.AddMinutes(10));
 
-    private static Candle Bar(int offset, decimal open, decimal high, decimal low, decimal close)
-    {
+    private static Candle Bar(
+        int offset,
+        decimal open,
+        decimal high,
+        decimal low,
+        decimal close
+    ) {
         var start = _decision.AddMinutes(offset);
         return new Candle(_instrument, start, start.AddMinutes(1), start.AddMinutes(1),
             open, high, low, close, 10);
@@ -225,6 +230,93 @@ public sealed class IctFuturesBrokerTests
         Assert.Equal("Expired", entry!.Kind);
         Assert.Equal(2200, broker.Account.BalanceUsd);
         Assert.Null(broker.Account.Reservation);
+    }
+
+    [Fact]
+    public void MissingMinuteCancelsPendingEntryWithoutChargingOrSuspending()
+    {
+        var broker = new IctFuturesBroker(_instrument, 2200, 1);
+        Assert.Null(broker.Submit(Order()));
+        var resume = _decision.AddMinutes(3);
+        Assert.Throws<ArgumentException>(() => broker.HandleGap(_decision.AddMinutes(-1)));
+        Assert.Throws<ArgumentException>(() => broker.HandleGap(resume.AddSeconds(1)));
+        Assert.True(broker.HasPendingOrder);
+        var cancelled = broker.HandleGap(resume);
+        Assert.Equal("Cancelled", cancelled!.Kind);
+        Assert.Equal("MissingMinute", cancelled.Reason);
+        Assert.Equal(resume, cancelled.AtUtc);
+        Assert.Null(cancelled.Price);
+        Assert.Null(broker.ObserveOpen(resume, 101));
+        Assert.False(broker.HasPendingOrder);
+        Assert.False(broker.HasOpenPosition);
+        Assert.False(broker.Suspended);
+        Assert.Null(broker.Account.Reservation);
+        Assert.Equal(2200m, broker.Account.AvailableUsd);
+    }
+
+    [Theory]
+    [InlineData(true, 94, "Stop", 93.75, -32.25)]
+    [InlineData(false, 106, "Stop", 106.25, -32.25)]
+    [InlineData(true, 106, "Target", 105.75, 27.75)]
+    [InlineData(false, 94, "Target", 94.25, 27.75)]
+    public void GapPreservesProtectionAndUsesFirstObservedOpenEvenDuringSuspension(
+        bool isLong,
+        decimal open,
+        string reason,
+        decimal fill,
+        decimal netUsd
+    ) {
+        var broker = new IctFuturesBroker(_instrument, 2200, 1);
+        Assert.Null(broker.Submit(Order(_risk with { IsLong = isLong, StopPrice = isLong ? 95 : 105 })));
+        Assert.Equal("Filled", broker.ObserveOpen(_decision.AddMinutes(1), 100)!.Kind);
+        Assert.Null(broker.ObserveMinute(Bar(1, 100, 101, 99, 100), _decision.AddMinutes(2)));
+        broker.Suspend();
+        var resume = _decision.AddMinutes(5);
+        Assert.Throws<ArgumentException>(() => broker.ObserveOpen(resume, open));
+        Assert.Null(broker.HandleGap(resume));
+        Assert.True(broker.HasOpenPosition);
+        Assert.True(broker.Suspended);
+        Assert.Equal(27.25m, broker.Account.ReservedRiskUsd);
+        Assert.Equal(2200m, broker.Account.BalanceUsd);
+        var exit = broker.ObserveOpen(resume, open);
+        Assert.Equal(reason, exit!.Reason);
+        Assert.Equal(resume, exit.AtUtc);
+        Assert.Equal(fill, exit.Price);
+        Assert.Equal(netUsd, exit.NetUsd);
+        Assert.Null(broker.Account.Reservation);
+        Assert.True(broker.Suspended);
+    }
+
+    [Fact]
+    public void GapPreservesAdjustedStopAndRiskLock()
+    {
+        var broker = new IctFuturesBroker(_instrument, 2200, 1, new IctRiskLimits(1000, 1000, 0.001m));
+        broker.BeginSession(new DateOnly(2023, 5, 1), _decision);
+        Assert.Null(broker.Submit(Order()));
+        Assert.Equal("Filled", broker.ObserveOpen(_decision.AddMinutes(1), 100)!.Kind);
+        Assert.Throws<ArgumentException>(() => broker.HandleGap(_decision.AddMinutes(4)));
+        Assert.Equal("StopAdjusted", broker.ObserveMinute(Bar(1, 100, 104, 99, 102), _decision.AddMinutes(2))!.Kind);
+        var resume = _decision.AddMinutes(4);
+        Assert.Null(broker.HandleGap(resume));
+        Assert.Equal(101m, broker.ActiveStop);
+        Assert.Equal("DrawdownLimit", broker.RiskBlockReason);
+        Assert.Equal("Stop", broker.ObserveOpen(resume, 100)!.Reason);
+        Assert.Equal("DrawdownLimit", broker.RiskBlockReason);
+    }
+
+    [Fact]
+    public void GapCannotSkipScheduledLiquidationOrReleasePosition()
+    {
+        var broker = new IctFuturesBroker(_instrument, 2200, 1);
+        Assert.Null(broker.Submit(Order()));
+        Assert.Equal("Filled", broker.ObserveOpen(_decision.AddMinutes(1), 100)!.Kind);
+        Assert.Null(broker.ObserveMinute(Bar(1, 100, 101, 99, 100), _decision.AddMinutes(2)));
+        var liquidation = Order().LiquidationTimeUtc;
+        Assert.Throws<InvalidOperationException>(() => broker.HandleGap(liquidation.AddMinutes(1)));
+        Assert.True(broker.HasOpenPosition);
+        Assert.Equal(27.25m, broker.Account.ReservedRiskUsd);
+        Assert.Null(broker.HandleGap(liquidation));
+        Assert.Equal("SessionEnd", broker.ObserveOpen(liquidation, 100)!.Reason);
     }
 
     [Fact]

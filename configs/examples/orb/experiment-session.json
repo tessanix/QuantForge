@@ -1,0 +1,11 @@
+{
+  "version": "qf.definition.v1",
+  "strategy": "ORB",
+  "mode": "Session",
+  "stage": "Synthetic",
+  "protocol": "docs/protocoles/orb/historique-synthetique.md",
+  "config": "configs/orb/strategyProfiles/orb-v1.json",
+  "inputs": {
+    "scenario": "configs/examples/orb/session-demo.json"
+  }
+}

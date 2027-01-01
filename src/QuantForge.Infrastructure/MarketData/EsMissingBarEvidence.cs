@@ -110,35 +110,7 @@ public static class EsMissingBarEvidence
             var file = Path.Combine(statusDirectory, group.Key + ".csv");
             var bytes = File.ReadAllBytes(file);
             var sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-            using var reader = new StringReader(Encoding.UTF8.GetString(bytes));
-            if (reader.ReadLine()?.TrimStart('\uFEFF') != Header)
-                throw new InvalidDataException($"En-tête de statut invalide pour {group.Key}.");
-
-            var statuses = new List<(string Received, string Event, string Action, string Trading)>();
-            string? instrumentId = null;
-            string? previousReceived = null;
-            string? line;
-            while ((line = reader.ReadLine()) is not null)
-            {
-                var fields = line.Split(',');
-                if (fields.Length != 12 || fields[2] != "18" || fields[3] != "1" || fields[11] != group.Key ||
-                    !uint.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
-                    !uint.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
-                    !uint.TryParse(fields[6], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
-                    !uint.TryParse(fields[7], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
-                    !IsStatus(fields[8]) || !IsStatus(fields[9]) || !IsStatus(fields[10]) ||
-                    !IsTimestamp(fields[0]) || !IsTimestamp(fields[1]) ||
-                    string.CompareOrdinal(fields[1], fields[0]) > 0 ||
-                    (previousReceived is not null && string.CompareOrdinal(fields[0], previousReceived) <= 0))
-                    throw new InvalidDataException($"Statut invalide ou hors ordre pour {group.Key}.");
-                instrumentId ??= fields[4];
-                if (instrumentId != fields[4])
-                    throw new InvalidDataException($"Identifiant d'instrument multiple pour {group.Key}.");
-                previousReceived = fields[0];
-                statuses.Add((fields[0], fields[1], fields[5], fields[8]));
-            }
-            if (instrumentId is null)
-                throw new InvalidDataException($"Aucun statut pour {group.Key}.");
+            var statuses = ReadStatuses(bytes, group.Key, out var instrumentId);
 
             foreach (var (minute, _) in group)
             {
@@ -170,6 +142,43 @@ public static class EsMissingBarEvidence
             }
         }
         return result;
+    }
+
+    internal static List<(string Received, string Event, string Action, string Trading)> ReadStatuses(
+        byte[] bytes, string contract, out string instrument)
+    {
+        using var reader = new StringReader(Encoding.UTF8.GetString(bytes));
+        if (reader.ReadLine()?.TrimStart('\uFEFF') != Header)
+            throw new InvalidDataException($"En-tête de statut invalide pour {contract}.");
+
+        var statuses = new List<(string Received, string Event, string Action, string Trading)>();
+        string? instrumentId = null;
+        string? previousReceived = null;
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            var fields = line.Split(',');
+            if (fields.Length != 12 || fields[2] != "18" || fields[3] != "1" || fields[11] != contract ||
+                !uint.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+                !uint.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+                !uint.TryParse(fields[6], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+                !uint.TryParse(fields[7], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+                !IsStatus(fields[8]) || !IsStatus(fields[9]) || !IsStatus(fields[10]) ||
+                !IsTimestamp(fields[0]) || !IsTimestamp(fields[1]) ||
+                string.CompareOrdinal(fields[1], fields[0]) > 0 ||
+                (previousReceived is not null && string.CompareOrdinal(fields[0], previousReceived) <= 0))
+                throw new InvalidDataException($"Statut invalide ou hors ordre pour {contract}.");
+            instrumentId ??= fields[4];
+            if (instrumentId != fields[4])
+                throw new InvalidDataException($"Identifiant d'instrument multiple pour {contract}.");
+            previousReceived = fields[0];
+            statuses.Add((fields[0], fields[1], fields[5], fields[8]));
+        }
+        if (instrumentId is null)
+            throw new InvalidDataException($"Aucun statut pour {contract}.");
+
+        instrument = instrumentId;
+        return statuses;
     }
 
     private static bool IsStatus(string value) => value is "Y" or "N" or "~";

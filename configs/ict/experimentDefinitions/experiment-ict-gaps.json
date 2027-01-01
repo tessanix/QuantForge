@@ -1,0 +1,16 @@
+{
+  "version": "qf.definition.v1",
+  "strategy": "ICT",
+  "mode": "Replay",
+  "stage": "Historical",
+  "protocol": "docs/protocoles/ict/protocole-ict-lacunes-v1.md",
+  "config": "configs/ict/strategyProfiles/ict-long-22-on.json",
+  "inputs": {
+    "data": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/ohlcv-1m.csv",
+    "sessions": "configs/ict/tradingSessions/ict-gaps-esm3-sessions.json",
+    "partitionManifest": "data/normalized/databento/GLBX.MDP3/2021-2023/ESM3/manifest.json",
+    "statusManifest": "data/manifests/databento/GLBX.MDP3/2021-2023/databento-status-evidence-v1.json",
+    "statusDirectory": "data/raw/databento/GLBX.MDP3/2021-2023/status",
+    "contract": "ESM3"
+  }
+}

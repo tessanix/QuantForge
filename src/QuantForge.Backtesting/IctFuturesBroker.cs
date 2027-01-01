@@ -49,7 +49,7 @@ public sealed class IctFuturesBroker
     private IctPositionExit? _position;
     private DateTimeOffset? _lastAt;
     private readonly LossLimitMonitor? _monitor;
-    private readonly List<IctRiskEvent> _riskEvents = [];
+    private readonly List<IctRiskEvent>? _riskEvents;
     private DateOnly? _sessionDate;
     private bool _manualSuspended;
     private string? _riskBlockReason;
@@ -60,19 +60,29 @@ public sealed class IctFuturesBroker
     public decimal? ActiveStop => _position?.Stop;
     public bool Suspended => _manualSuspended || _riskBlockReason is not null;
     public string? RiskBlockReason => _riskBlockReason;
-    public IReadOnlyList<IctRiskEvent> RiskEvents => _riskEvents.AsReadOnly();
+    public IReadOnlyList<IctRiskEvent> RiskEvents => _riskEvents is null ? [] : _riskEvents.AsReadOnly();
+    internal bool DrawdownTriggered { get; private set; }
 
     public IctFuturesBroker(
         Instrument instrument,
         decimal initialUsd,
         int exitSlippageTicks,
         IctRiskLimits? riskLimits = null
+    ) : this(instrument, initialUsd, exitSlippageTicks, riskLimits, true) { }
+
+    internal IctFuturesBroker(
+        Instrument instrument,
+        decimal initialUsd,
+        int exitSlippageTicks,
+        IctRiskLimits? riskLimits,
+        bool includeTrace
     ) {
         ArgumentNullException.ThrowIfNull(instrument);
         if (instrument.Symbol != "ES" || instrument.TickSize != Tick || exitSlippageTicks < 0)
             throw new ArgumentException("Instrument ou glissement ICT invalide.");
         _instrument = instrument;
         _exitSlippageTicks = exitSlippageTicks;
+        if (includeTrace) _riskEvents = [];
         Account = new FuturesAccount(initialUsd);
         if (riskLimits is not null)
             _monitor = new LossLimitMonitor(initialUsd, 1, riskLimits.DailyLossUsd, riskLimits.WeeklyLossUsd,
@@ -101,11 +111,7 @@ public sealed class IctFuturesBroker
     public decimal ProjectedEquityUsd(decimal mark)
     {
         if (mark <= 0 || mark % Tick != 0) throw new ArgumentException("Cours ES invalide.", nameof(mark));
-        var equity = Account.EquityUsd(mark);
-        if (_position is null) return equity;
-        var reservation = Account.Reservation!;
-        var tickValue = reservation.Contract == "ES" ? 12.5m : 1.25m;
-        return equity - _exitSlippageTicks * tickValue * reservation.Quantity;
+        return Account.ProjectedEquityUsd(mark, _exitSlippageTicks);
     }
 
     /// <summary>Retourne Suspended en cas de refus, null si l'ordre est accepté en attente.</summary>
@@ -132,6 +138,25 @@ public sealed class IctFuturesBroker
     {
         _manualSuspended = true;
         _pending = null;
+    }
+
+    /// <summary>
+    /// À la première ouverture observée après une lacune, avant ObserveOpen au même instant.
+    /// Aucun prix ni franchissement n'est déduit des minutes absentes. Une entrée en attente
+    /// n'a pas encore réservé de marge ni de risque. La position garde sa réservation.
+    /// </summary>
+    public IctFuturesBrokerEvent? HandleGap(DateTimeOffset detectedAtUtc)
+    {
+        detectedAtUtc = detectedAtUtc.ToUniversalTime();
+        EnsureRiskSession();
+        if (detectedAtUtc.UtcTicks % TimeSpan.TicksPerMinute != 0 ||
+            (_lastAt.HasValue && detectedAtUtc <= _lastAt.Value))
+            throw new ArgumentException("Détection de lacune ICT hors séquence.", nameof(detectedAtUtc));
+        _position?.ResumeAfterGap(detectedAtUtc);
+        _lastAt = detectedAtUtc;
+        if (_pending is null) return null;
+        _pending = null;
+        return new("Cancelled", detectedAtUtc, null, null, "MissingMinute", null);
     }
 
     public IctFuturesBrokerEvent? ObserveOpen(DateTimeOffset atUtc, decimal price)
@@ -230,7 +255,10 @@ public sealed class IctFuturesBroker
         var cancelled = reason is not null && _pending is not null;
         if (cancelled) _pending = null;
         if (forceEvent || cancelled || reason != _riskBlockReason)
-            _riskEvents.Add(new IctRiskEvent(atUtc, _sessionDate!.Value, equity, reason, cancelled));
+        {
+            DrawdownTriggered |= reason == "DrawdownLimit";
+            _riskEvents?.Add(new IctRiskEvent(atUtc, _sessionDate!.Value, equity, reason, cancelled));
+        }
         _riskBlockReason = reason;
     }
 }

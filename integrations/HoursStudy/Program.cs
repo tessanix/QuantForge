@@ -5,6 +5,14 @@ using QuantForge.Core;
 using QuantForge.Core.Market;
 using QuantForge.Infrastructure.MarketData;
 
+var output = args.Length switch
+{
+    0 => "results/hours-2023.json",
+    1 when args[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase) => args[0],
+    _ => throw new ArgumentException("Indiquer au plus un fichier JSON de destination.")
+};
+if (Path.Exists(output)) throw new IOException($"Destination déjà occupée : {output}");
+
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 {
     WriteIndented = true,
@@ -12,7 +20,7 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
     AllowDuplicateProperties = false,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
 };
-var universe = JsonSerializer.Deserialize<HistoricalUniverse>(File.ReadAllText("configs/universe-2023.json"), json)
+var universe = JsonSerializer.Deserialize<HistoricalUniverse>(File.ReadAllText("configs/orb/study2023/universe-2023.json"), json)
     ?? throw new InvalidDataException("Univers absent.");
 if (universe.FirstMonth != 1 || universe.LastMonth != 12 || universe.Symbols is not { Length: > 0 } ||
     universe.Symbols.Distinct().Count() != universe.Symbols.Length)
@@ -25,7 +33,7 @@ foreach (var symbol in universe.Symbols)
     decimal? previousClose = null;
     for (var month = 1; month <= 12; month++)
     {
-        var days = AlpacaMonthlyCache.Read("data/2023", symbol, month)
+        var days = AlpacaMonthlyCache.Read("data/raw/alpaca/sip/2023", symbol, month)
             .ToLookup(b => DateOnly.FromDateTime(b.Start.UtcDateTime));
         foreach (var date in UsEquities2023.Sessions(month))
         {
@@ -67,8 +75,19 @@ var periods = windows.GroupBy(w => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTim
             .Select(w => (w.High!.Value - w.Low!.Value) * 10000 / w.Open!.Value))
     }).ToArray();
 
-Directory.CreateDirectory("results");
-File.WriteAllText("results/hours-2023.json", JsonSerializer.Serialize(new { universe, periods, premarket }, json));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+var pending = $"{output}.partial-{Guid.NewGuid():N}";
+var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+try
+{
+    using (stream)
+        JsonSerializer.Serialize(stream, new { universe, periods, premarket }, json);
+    File.Move(pending, output);
+}
+finally
+{
+    if (File.Exists(pending)) File.Delete(pending);
+}
 Console.WriteLine(JsonSerializer.Serialize(periods, json));
 
 static decimal? Median(IEnumerable<decimal> observations)

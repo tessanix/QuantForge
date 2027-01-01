@@ -70,6 +70,58 @@ public sealed class IctSessionFramesTests
     }
 
     [Fact]
+    public void CoverageCountsMissingSlotsAndIncludesWarmupWithoutCountingNights()
+    {
+        var sessions = WinterSessions();
+        var gap = Utc(2023, 1, 9, 16);
+        var bars = Minutes(sessions).Where(b => b.OpenTimeUtc < gap || b.OpenTimeUtc >= gap.AddMinutes(10));
+        var settings = new IctReplaySettings(2200, 22, 10000, 1000, 4, 1, 1,
+            new IctRiskLimits(22, 44, 0.05m)) { AllowMissingMinutes = true };
+        var engine = new IctReplayEngine(_instrument, settings);
+        Assert.Null(engine.Snapshot().ContextCoverage.ReadyFraction);
+        foreach (var frame in IctSessionFrames.Prepare(bars, sessions, IctCalendarBasis.Hypothetical, "ESH3", true))
+            engine.Observe(frame);
+        var result = engine.Finish(sessions[^1].CloseUtc);
+        Assert.Equal(new IctContextCoverage(73, 0), result.Sessions[0].ContextCoverage);
+        Assert.Equal(new IctContextCoverage(73, 12), result.Sessions[1].ContextCoverage);
+        Assert.Equal(12m / 146, result.ContextCoverage.ReadyFraction);
+        Assert.Empty(result.Events);
+    }
+
+    [Fact]
+    public void ExploratoryGapRequiresFreshContextAndCompleteIndicators()
+    {
+        var sessions = WinterSessions();
+        var gap = Utc(2023, 1, 9, 3, 58);
+        var bars = Minutes(sessions).Where(b => b.OpenTimeUtc < gap || b.OpenTimeUtc >= gap.AddMinutes(5));
+        var settings = new IctReplaySettings(2200, 22, 10000, 1000, 4, 1, 1,
+            new IctRiskLimits(22, 44, 0.05m)) { AllowMissingMinutes = true };
+        var engine = new IctReplayEngine(_instrument, settings);
+        foreach (var frame in IctSessionFrames.Prepare(bars, sessions, IctCalendarBasis.Hypothetical, "ESH3", true))
+            engine.Observe(frame);
+        var result = engine.Finish(sessions[^1].CloseUtc);
+        var incident = Assert.Single(result.MissingMinuteGaps!);
+        Assert.Equal(gap, incident.StartUtc);
+        Assert.Equal(gap.AddMinutes(5), incident.ResumedAtUtc);
+        // H4 suivant à 02 h New York, après minuit et les 21 M5 nécessaires.
+        Assert.Equal(Utc(2023, 1, 9, 7, 5), incident.ContextReadyAtUtc);
+        Assert.DoesNotContain(result.Decisions, d => d.AtUtc >= gap && d.AtUtc < incident.ContextReadyAtUtc &&
+            d.Signal is not null);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1365)]
+    [InlineData(1379)]
+    public void ExploratoryModeStillRequiresSessionBoundariesAndLiquidation(int index)
+    {
+        var sessions = WinterSessions();
+        var bars = Minutes(sessions).Where((_, i) => i != index);
+        Assert.Throws<InvalidDataException>(() => IctSessionFrames.Prepare(
+            bars, sessions, IctCalendarBasis.Hypothetical, "ESH3", true).ToArray());
+    }
+
+    [Fact]
     public void RefusesInternalBreakAndLiquidationOutsideSession()
     {
         var sessions = WinterSessions();
@@ -128,6 +180,12 @@ public sealed class IctSessionFramesTests
     private static Candle Minute(DateTimeOffset start) => new(_instrument, start, start.AddMinutes(1),
         start.AddMinutes(1), 100, 100.25m, 99.75m, 100, 1);
 
-    private static DateTimeOffset Utc(int year, int month, int day, int hour, int minute = 0) =>
+    private static DateTimeOffset Utc(
+        int year,
+        int month,
+        int day,
+        int hour,
+        int minute = 0
+    ) =>
         new(year, month, day, hour, minute, 0, TimeSpan.Zero);
 }

@@ -25,14 +25,7 @@ public sealed class FuturesBroker(
     internal (decimal? PendingEntry, decimal? Stop, decimal? Target) DiagnosticLevels => _execution.DiagnosticLevels;
 
     /// <summary>Valeur au dernier prix reçu, frais et glissement de sortie projetés inclus.</summary>
-    public decimal ProjectedEquityUsd(decimal mark)
-    {
-        var equity = Account.EquityUsd(mark);
-        if (!_execution.HasPosition) return equity;
-        var position = Account.Reservation!;
-        var tickValue = position.Contract == "ES" ? 12.5m : 1.25m;
-        return equity - exitSlippageTicks * tickValue * position.Quantity;
-    }
+    public decimal ProjectedEquityUsd(decimal mark) => Account.ProjectedEquityUsd(mark, exitSlippageTicks);
 
     public FuturesSizingResult Submit(
         IchimokuSignal signal,

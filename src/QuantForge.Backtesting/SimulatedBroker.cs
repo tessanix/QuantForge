@@ -1,3 +1,4 @@
+using QuantForge.Backtesting.Exploration;
 using QuantForge.Core;
 using QuantForge.Core.Risk;
 using QuantForge.Core.Strategies;
@@ -11,19 +12,23 @@ internal sealed class SimulatedBroker(
     LossLimitMonitor? guard,
     IExitPolicy exits,
     DateTimeOffset expiry,
-    DateTimeOffset flatten
+    DateTimeOffset flatten,
+    EquityReduction? reduction
 ) {
     private readonly RiskBook _book = new(settings, day.CashUsd, day.UsdPerEur);
-    private readonly List<SessionEvent> _events = [new(clock.OpenUtc, "", "Open")];
+    private readonly List<SessionEvent>? _events = reduction is null ? [new(clock.OpenUtc, "", "Open")] : null;
     private readonly Dictionary<string, EntrySignal> _pending = new();
     private readonly Dictionary<string, SimulatedPosition> _positions = new();
-    private readonly List<ClosedTrade> _trades = [];
+    private readonly List<ClosedTrade>? _trades = reduction is null ? [] : null;
+    private decimal _netUsd;
     private string? _suspended;
     private int _intradayCandidates;
 
+    public bool RecordsEvents => _events is not null;
+
     public void Record(SessionEvent item)
     {
-        _events.Add(item);
+        _events?.Add(item);
     }
 
     public void Arm(EntrySignal signal)
@@ -31,12 +36,12 @@ internal sealed class SimulatedBroker(
         if (_pending.Count < settings.MaxCandidates)
         {
             _pending.Add(signal.Symbol, signal);
-            _events.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "Armed", signal.TriggerUsd)
+            _events?.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "Armed", signal.TriggerUsd)
                 { Indicators = signal.Indicators });
         }
         else
         {
-            _events.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "RankExcluded")
+            _events?.Add(new SessionEvent(clock.NowUtc, signal.Symbol, "RankExcluded")
                 { Indicators = signal.Indicators, Reasons = ["CandidateLimitReached"] });
         }
     }
@@ -48,16 +53,20 @@ internal sealed class SimulatedBroker(
                      _positions.Values.Sum(p => p.Mark * p.Size.Shares);
         var reason = guard.Observe(equity);
         if (reason != null && reason != _suspended)
-            _events.Add(new SessionEvent(clock.NowUtc, "", "Suspended", Detail: reason)
+        {
+            if (reason == "DrawdownLimit") reduction?.RecordDrawdown();
+            _events?.Add(new SessionEvent(clock.NowUtc, "", "Suspended", Detail: reason)
             {
                 Risk = new RiskSnapshot(equity, guard.PeakUsd, (guard.PeakUsd - equity) / guard.PeakUsd)
             });
+        }
         _suspended = reason;
     }
 
     public void Expire()
     {
-        foreach (var symbol in _pending.Keys) _events.Add(new SessionEvent(expiry, symbol, "Expired"));
+        if (_events is not null)
+            foreach (var symbol in _pending.Keys) _events.Add(new SessionEvent(expiry, symbol, "Expired"));
         _pending.Clear();
     }
 
@@ -148,15 +157,15 @@ internal sealed class SimulatedBroker(
                 return;
             }
             if (day.ExitMode == "Trailing" && position.RaiseStop(sample.TickUsd))
-                _events.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
+                _events?.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
             if (day.ExitMode == "NearStopTarget1R" && position.RaiseNearStopProtection(sample.TickUsd))
-                _events.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
+                _events?.Add(new SessionEvent(clock.NowUtc, symbol, "StopRaised", position.ActiveStopUsd));
         }
         else if (quote.EntryPriority.HasValue)
         {
             if (_intradayCandidates >= settings.MaxCandidates)
             {
-                Record(new SessionEvent(clock.NowUtc, symbol, "RankExcluded", price)
+                _events?.Add(new SessionEvent(clock.NowUtc, symbol, "RankExcluded", price)
                 {
                     Reasons = ["CandidateLimitReached"],
                     OpeningRelativeVolume = quote.EntryPriority
@@ -187,8 +196,11 @@ internal sealed class SimulatedBroker(
         position.Update(fill);
         _book.Close(symbol, fill);
         _positions.Remove(symbol);
-        _trades.Add(position.Close(symbol, reason, clock.NowUtc));
-        _events.Add(new SessionEvent(clock.NowUtc, symbol, reason, fill, position.Size.Shares, detail));
+        var trade = position.Close(symbol, reason, clock.NowUtc);
+        _netUsd += trade.NetUsd;
+        _trades?.Add(trade);
+        reduction?.RecordTrade(day.Date, trade, position.Opened, clock.NowUtc);
+        _events?.Add(new SessionEvent(clock.NowUtc, symbol, reason, fill, position.Size.Shares, detail));
         Observe();
     }
 
@@ -197,13 +209,13 @@ internal sealed class SimulatedBroker(
         var symbol = quote.Symbol;
         var price = ExecutionPrice.Buy(quote.PriceUsd, sample.TickUsd, quote.SlippageBps);
         var time = clock.NowUtc;
-        _events.Add(new SessionEvent(time, symbol, day.Intraday ? "Signal" : "Breakout", quote.PriceUsd)
+        _events?.Add(new SessionEvent(time, symbol, day.Intraday ? "Signal" : "Breakout", quote.PriceUsd)
         {
             OpeningRelativeVolume = quote.EntryPriority
         });
         if (_suspended != null)
         {
-            _events.Add(new SessionEvent(time, symbol, "Rejected", Detail: _suspended));
+            _events?.Add(new SessionEvent(time, symbol, "Rejected", Detail: _suspended));
             return;
         }
 
@@ -212,30 +224,29 @@ internal sealed class SimulatedBroker(
             { ExitSlippageBps = quote.SlippageBps });
         if (!reservation.Approved)
         {
-            _events.Add(new SessionEvent(time, symbol, "Rejected", Detail: reservation.Reason));
+            _events?.Add(new SessionEvent(time, symbol, "Rejected", Detail: reservation.Reason));
             return;
         }
 
         var position = new SimulatedPosition(price, reservation.Size, time);
         position.Update(quote.PriceUsd);
         _positions.Add(symbol, position);
-        _events.Add(new SessionEvent(time, symbol, "Filled", price, reservation.Size.Shares));
+        _events?.Add(new SessionEvent(time, symbol, "Filled", price, reservation.Size.Shares));
         Observe();
     }
 
-    public SessionReport Finish()
+    public SessionOutcome Finish()
     {
         Expire();
         if (_positions.Count > 0)
             throw new ArgumentException("Liquidation impossible, cours manquant pour " +
                                         string.Join(", ", _positions.Keys));
         clock.AdvanceTo(clock.CloseUtc);
-        _events.Add(new SessionEvent(clock.NowUtc, "", "Closed"));
-        var net = _trades.Sum(t => t.NetUsd);
-        if (_book.AvailableCashUsd + _book.UnsettledUsd != day.CashUsd + net || _book.OpenRiskEur != 0)
+        _events?.Add(new SessionEvent(clock.NowUtc, "", "Closed"));
+        if (_book.AvailableCashUsd + _book.UnsettledUsd != day.CashUsd + _netUsd || _book.OpenRiskEur != 0)
             throw new InvalidOperationException("Échec du rapprochement de fin de séance.");
-        return new SessionReport(day.Date, day.CashUsd, _book.AvailableCashUsd, _book.UnsettledUsd, net, _book.OpenRiskEur,
-            _trades,
-            _events);
+        var report = _events is null ? null : new SessionReport(day.Date, day.CashUsd,
+            _book.AvailableCashUsd, _book.UnsettledUsd, _netUsd, _book.OpenRiskEur, _trades!, _events);
+        return new SessionOutcome(_book.AvailableCashUsd, _book.UnsettledUsd, _netUsd, report);
     }
 }

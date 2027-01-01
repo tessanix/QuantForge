@@ -1,0 +1,16 @@
+{
+  "initialUsd": 50000,
+  "riskBudgetUsd": 100,
+  "esMarginUsd": 10000,
+  "mesMarginUsd": 1000,
+  "esRoundTripFeeUsd": 4,
+  "mesRoundTripFeeUsd": 1,
+  "exitSlippageTicks": 1,
+  "strategyZoneId": "UTC",
+  "riskLimits": {
+    "dailyLossUsd": 22,
+    "weeklyLossUsd": 44,
+    "drawdownFraction": 0.05,
+    "drawdownLimitEnabled": false
+  }
+}

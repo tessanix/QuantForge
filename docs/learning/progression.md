@@ -4,13 +4,13 @@
 
 ## Point de reprise
 
-Parcours Julia → QuantForge. Repartir du [pilote ICT ESH3](../resultats-ict-risque-assoupli-v1.md) et expliquer les 64 propositions, 63 refus et une transaction. Suivre [IctEntry](../../src/QuantForge.Core/Strategies/IctEntry.cs) → [IctReplayEngine.Evaluate](../../src/QuantForge.Backtesting/IctReplayEngine.cs) → [IctFuturesBroker](../../src/QuantForge.Backtesting/IctFuturesBroker.cs). Repérer qui décide de la taille et à quel moment le prix devient disponible. Puis comparer au [petit compte Ichimoku](../resultats-petit-compte-ichimoku.md). Compréhension à vérifier avant de poursuivre les variantes.
+Parcours Julia → QuantForge. Partir de la [définition ICT](../../configs/ict/experimentDefinitions/experiment-ict-esh3.json). Suivre [IctEntry](../../src/QuantForge.Core/Strategies/IctEntry.cs) → [IctReplayEngine](../../src/QuantForge.Backtesting/IctReplayEngine.cs) → [IctFuturesBroker](../../src/QuantForge.Backtesting/IctFuturesBroker.cs). Repérer qui décide de la taille et à quel moment le prix devient disponible. Comparer les règles de réservation avec [Ichimoku](../recherche/ichimoku.md). Compréhension à vérifier avant de poursuivre les variantes.
 
 ## Points antérieurs
 
 Vague 4 — ATR de Wilder compris (réutilisation de la valeur précédente). Lien horaire/prix CSV identifié. À consolider : secondes depuis 9 h 30, adaptation du lecteur CSV, motifs C# and/or et retrait du volume le plus ancien. Revoir pourquoi Add intervient après la séance simulée.
 
-Vague 2 — [journal du sprint](../sprint-01.md). Revue guidée du parcours ALFA et de RiskBook.Reserve. À vérifier avec le développeur avant de valider la compréhension de RISK-002 — expliquer ce qui arrive si le calcul de taille sort du verrou, puis distinguer deux signaux concurrents du rejeu de la même décision. Étudier ensuite Cancel et Close.
+Vague 2 — [architecture des simulations](../architecture-backtests.md). Revue guidée du parcours ALFA et de RiskBook.Reserve. À vérifier avec le développeur avant de valider la compréhension de RISK-002 — expliquer ce qui arrive si le calcul de taille sort du verrou, puis distinguer deux signaux concurrents du rejeu de la même décision. Étudier ensuite Cancel et Close.
 
 ## Bilan des exercices A à J
 

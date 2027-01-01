@@ -59,6 +59,39 @@ public sealed class IctContextAggregator
         ValidateAndPrepare();
     }
 
+    /// <summary>
+    /// Déclare incomplets les seuls créneaux M5 attendus avant la reprise observée.
+    /// Les pauses du calendrier restent exclues. Une reprise incohérente ne change aucun état.
+    /// </summary>
+    public void SkipIncompleteBefore(DateTimeOffset nextStartUtc, DateTimeOffset detectedAtUtc)
+    {
+        if (_next >= _slots.Count) throw new InvalidOperationException("Fin du calendrier ICT.");
+        var resume = _next;
+        while (resume < _slots.Count && _slots[resume].StartUtc < nextStartUtc) resume++;
+        if (resume == _slots.Count || _slots[resume].StartUtc != nextStartUtc ||
+            detectedAtUtc < nextStartUtc || detectedAtUtc < _lastDecision)
+            throw new ArgumentException("Reprise ICT hors calendrier ou déclarée trop tôt.");
+
+        while (_next < resume) SkipIncompleteFiveMinutes(_slots[_next].StartUtc, detectedAtUtc);
+    }
+
+    /// <summary>
+    /// Déclare explicitement un créneau M5 incomplet à sa clôture ou plus tard.
+    /// Les agrégats touchés ne pourront repartir qu'à leur prochain ancrage.
+    /// Aucune bougie ni aucun prix ne sont déduits de la lacune.
+    /// </summary>
+    public void SkipIncompleteFiveMinutes(DateTimeOffset startUtc, DateTimeOffset detectedAtUtc)
+    {
+        if (_next >= _slots.Count) throw new InvalidOperationException("Fin du calendrier ICT.");
+        var slot = _slots[_next];
+        if (startUtc != slot.StartUtc || detectedAtUtc < slot.StartUtc.AddMinutes(5) ||
+            detectedAtUtc < _lastDecision)
+            throw new ArgumentException("Créneau ICT incomplet hors calendrier ou déclaré trop tôt.");
+
+        _day = _week = _h4 = _midnight = null;
+        Advance(slot, detectedAtUtc.ToUniversalTime());
+    }
+
     /// <summary>Refuse les trous non prévus, les données futures et les changements d'instrument.</summary>
     public IctContextSnapshot? Observe(Candle bar, DateTimeOffset decisionTime)
     {
@@ -97,20 +130,26 @@ public sealed class IctContextAggregator
         _h4 = Add(_h4, bar, h4Start);
         _midnight = Add(_midnight, bar, midnightStart);
         _instrument = bar.Instrument;
-        _lastDecision = decisionTime;
-        _next++;
 
         IctContextSnapshot? result = null;
         if (_previousDay is not null && _previousWeek is not null && _h4 is not null && _midnight is not null)
             result = new(bar, _h4.ToCandle(), _midnight.ToCandle(), _previousDay, _earlierDay, _previousWeek, _basis);
 
-        if (slot.Last)
-        {
-            _earlierDay = _previousDay;
-            _previousDay = _day!.ToCandle();
-            if (session.EndsWeek) _previousWeek = _week!.ToCandle();
-        }
+        Advance(slot, decisionTime);
         return result;
+    }
+
+    private void Advance(Slot slot, DateTimeOffset decisionTime)
+    {
+        _lastDecision = decisionTime;
+        _next++;
+        if (!slot.Last) return;
+
+        // Une période incomplète remplace la référence antérieure par une absence explicite.
+        // Le biais qui exige deux séances est refusé par IctEntry si EarlierDay est absent.
+        _earlierDay = _previousDay;
+        _previousDay = _day?.ToCandle();
+        if (_sessions[slot.SessionIndex].EndsWeek) _previousWeek = _week?.ToCandle();
     }
 
     private static Aggregate? Add(Aggregate? current, Candle bar, DateTimeOffset? start)

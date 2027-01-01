@@ -4,12 +4,20 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/QuantForge.Application/QuantForge.Application.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/QuantForge.Core/QuantForge.Core.csproj" />
     <ProjectReference Include="../../src/QuantForge.Backtesting/QuantForge.Backtesting.csproj" />
     <ProjectReference Include="../../src/QuantForge.Infrastructure/QuantForge.Infrastructure.csproj" />
-    <ProjectReference Include="../../src/QuantForge.Console/QuantForge.Console.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/QuantForge.Console/QuantForge.Console.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="ConsoleTarget" />
   </ItemGroup>
+  <Target Name="RecordConsoleTarget" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <AssemblyMetadata Include="ConsoleTarget" Value="@(ConsoleTarget->'%(FullPath)')" />
+      <AssemblyMetadata Include="WorkspaceRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -1,0 +1,155 @@
+[
+  {
+    "tradingDate": "2022-07-18",
+    "openUtc": "2022-07-17T22:00:00Z",
+    "closeUtc": "2022-07-18T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-19",
+    "openUtc": "2022-07-18T22:00:00Z",
+    "closeUtc": "2022-07-19T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-20",
+    "openUtc": "2022-07-19T22:00:00Z",
+    "closeUtc": "2022-07-20T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-21",
+    "openUtc": "2022-07-20T22:00:00Z",
+    "closeUtc": "2022-07-21T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-22",
+    "openUtc": "2022-07-21T22:00:00Z",
+    "closeUtc": "2022-07-22T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": true,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-25",
+    "openUtc": "2022-07-24T22:00:00Z",
+    "closeUtc": "2022-07-25T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-26",
+    "openUtc": "2022-07-25T22:00:00Z",
+    "closeUtc": "2022-07-26T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-27",
+    "openUtc": "2022-07-26T22:00:00Z",
+    "closeUtc": "2022-07-27T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-28",
+    "openUtc": "2022-07-27T22:00:00Z",
+    "closeUtc": "2022-07-28T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-07-29",
+    "openUtc": "2022-07-28T22:00:00Z",
+    "closeUtc": "2022-07-29T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": true,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-01",
+    "openUtc": "2022-07-31T22:00:00Z",
+    "closeUtc": "2022-08-01T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-02",
+    "openUtc": "2022-08-01T22:00:00Z",
+    "closeUtc": "2022-08-02T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-03",
+    "openUtc": "2022-08-02T22:00:00Z",
+    "closeUtc": "2022-08-03T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-04",
+    "openUtc": "2022-08-03T22:00:00Z",
+    "closeUtc": "2022-08-04T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-05",
+    "openUtc": "2022-08-04T22:00:00Z",
+    "closeUtc": "2022-08-05T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": true,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-08",
+    "openUtc": "2022-08-07T22:00:00Z",
+    "closeUtc": "2022-08-08T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": true,
+    "endsWeek": false,
+    "breaks": []
+  },
+  {
+    "tradingDate": "2022-08-09",
+    "openUtc": "2022-08-08T22:00:00Z",
+    "closeUtc": "2022-08-09T21:00:00Z",
+    "scheduleKnownAtUtc": "2022-07-17T21:59:00Z",
+    "startsWeek": false,
+    "endsWeek": false,
+    "breaks": []
+  }
+]

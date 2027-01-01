@@ -1,0 +1,14 @@
+{
+  "version": "qf.parameter-grid.v1",
+  "definition": "configs/examples/orb/experiment-orb-demo.json",
+  "parameters": {
+    "triggerTicks": [1, 2],
+    "minimumRelativeVolume": [1],
+    "riskPerTradeEur": [5, 10],
+    "maxOpenRiskEur": [5, 10],
+    "stopFill": ["MinuteLow", "StopPrice"],
+    "exitMode": ["Close", "Trailing"],
+    "drawdownLimitEnabled": [true, false]
+  },
+  "detail": "Summary"
+}

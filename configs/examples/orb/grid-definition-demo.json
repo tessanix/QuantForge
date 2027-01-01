@@ -1,0 +1,16 @@
+{
+  "version": "qf.definition-grid.v1",
+  "definition": "configs/examples/orb/experiment-orb-demo.json",
+  "triggerTicks": [
+    1,
+    2,
+    3
+  ],
+  "minimumRelativeVolume": [
+    1,
+    1.25,
+    1.5
+  ],
+  "includeSessions": true,
+  "detail": "Full"
+}

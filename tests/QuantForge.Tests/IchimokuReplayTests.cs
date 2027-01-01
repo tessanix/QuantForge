@@ -9,12 +9,17 @@ public sealed class IchimokuReplayTests
     private static readonly DateTimeOffset _signalAt = new(2024, 1, 8, 16, 30, 0, TimeSpan.Zero);
     private static readonly IchimokuReplayOptions _options = new(50000, 50, 4000, 400, 4, 1, 0, TimeZoneInfo.Utc);
 
-    private static IEnumerable<IchimokuReplayMinute> Minutes(bool closePosition)
+    internal static IEnumerable<IchimokuReplayMinute> Minutes(bool closePosition)
     {
         var start = _signalAt.AddMinutes(-78 * 15);
         var prior = new Candle(_es, start.AddDays(-1), start, start, 100, 110, 90, 100, 1);
-        IchimokuReplayMinute Frame(DateTimeOffset t, decimal open, decimal high, decimal low, decimal close)
-        {
+        IchimokuReplayMinute Frame(
+            DateTimeOffset t,
+            decimal open,
+            decimal high,
+            decimal low,
+            decimal close
+        ) {
             var bar = new Candle(_es, t, t.AddMinutes(1), t.AddMinutes(1), open, high, low, close, 1);
             return new(bar, prior, _signalAt.AddHours(1));
         }

@@ -10,31 +10,8 @@ public sealed record HistoricalUniverse(string[] Symbols, int FirstMonth, int La
 
 public static class HistoricalReplay
 {
-    private const int SessionMinutes = 390;
     private const int RangeMinutes = 5;
     private const int FirstSample = RangeMinutes + 1;
-    private static readonly TimeOnly _close = new(16, 0);
-
-    public static BacktestReport Run(
-        OpeningRangeBreakoutSettings settings,
-        BacktestOptions options,
-        string symbol,
-        IEnumerable<HistoricalMinuteBar> bars
-    ) {
-        if (settings.OpeningMinutes != RangeMinutes)
-            throw new ArgumentException("Le pilote historique exige une plage initiale de cinq minutes.");
-
-        var byDate = bars.ToLookup(b => DateOnly.FromDateTime(b.Start.UtcDateTime));
-        var rows = new List<HistoryRow>();
-        for (var date = new DateOnly(2023, 3, 1); date.Month == 3; date = date.AddDays(1))
-        {
-            if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
-            rows.Add(BuildRow(date, symbol, byDate[date]));
-        }
-
-        var seconds = Enumerable.Range(FirstSample, SessionMinutes - FirstSample).Select(m => m * 60).ToArray();
-        return BacktestEngine.Run(settings, options, rows, new SessionSchedule(RangeMinutes, _close, seconds));
-    }
 
     public static BacktestReport Run2023(
         OpeningRangeBreakoutSettings settings,
@@ -93,10 +70,10 @@ public static class HistoricalReplay
         DateOnly date,
         string symbol,
         IEnumerable<HistoricalMinuteBar> bars,
-        TimeOnly? historicalClose = null,
+        TimeOnly historicalClose,
         bool keepMinutes = false
     ) {
-        var clock = new SessionClock(date, historicalClose ?? _close);
+        var clock = new SessionClock(date, historicalClose);
         var session = bars.Where(b => b.Start >= clock.OpenUtc && b.Start < clock.CloseUtc)
             .OrderBy(b => b.Start).ToArray();
         var issues = HistoricalMinuteBarValidator.Validate(symbol, clock.OpenUtc, clock.CloseUtc, session);
@@ -108,17 +85,14 @@ public static class HistoricalReplay
 
         var range = session[..RangeMinutes];
         // Le premier échange est supposé observable au début de la minute, indépendamment de la barre complète.
-        decimal Observed(decimal price) => historicalClose.HasValue ? price : ToCents(price);
-        var samples = session.Skip(FirstSample).Select(b => Observed(b.Open)).ToArray();
-        return new HistoryRow(date, symbol, Observed(range[0].Open), Observed(range.Max(b => b.High)),
-            Observed(range.Min(b => b.Low)), Observed(range[^1].Close), session.Sum(b => b.Volume),
+        var samples = session.Skip(FirstSample).Select(b => b.Open).ToArray();
+        return new HistoryRow(date, symbol, range[0].Open, range.Max(b => b.High),
+            range.Min(b => b.Low), range[^1].Close, session.Sum(b => b.Volume),
             range.Sum(b => b.Volume), samples, 0.01m)
         {
             Minutes = keepMinutes ? session : null,
-            MinuteLows = historicalClose.HasValue ? session.Skip(FirstSample).Select(b => b.Low).ToArray() : null,
+            MinuteLows = session.Skip(FirstSample).Select(b => b.Low).ToArray(),
             Daily = new DailyPrices(session.Max(b => b.High), session.Min(b => b.Low), session[^1].Close)
         };
     }
-
-    private static decimal ToCents(decimal price) => decimal.Round(price, 2, MidpointRounding.AwayFromZero);
 }

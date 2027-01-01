@@ -20,23 +20,39 @@ public sealed class EsOhlcvProvenanceTests
     }
 
     [Theory]
-    [InlineData("remove")]
-    [InlineData("insert")]
-    [InlineData("duplicate")]
-    [InlineData("modify")]
-    public void RejectsReplayRowsNotExactlyEqualToTheSelectedSource(string change)
+    [InlineData("remove", "ESH1")]
+    [InlineData("insert", "ESM1")]
+    [InlineData("modify", "ESH1")]
+    public void RejectsReplayRowsNotExactlyEqualToTheSelectedSource(string change, string contract)
     {
         using var sample = new Sample();
         var rows = File.ReadAllLines(sample.Replay).ToList();
         switch (change)
         {
             case "remove": rows.RemoveAt(2); break;
-            case "insert": rows.Insert(1, rows[1].Replace("00:00:00", "23:59:00")); break;
-            case "duplicate": rows.Insert(2, rows[1]); break;
+            case "insert":
+                // Minute valide hors de la première séance, avant le début du second contrat.
+                rows.Insert(3, rows[1].Replace("00:00:00", "00:02:00").Replace("00:01:00", "00:03:00"));
+                break;
             case "modify": rows[1] = rows[1].Replace("100.000000000", "101.000000000"); break;
         }
         File.WriteAllLines(sample.Replay, rows);
-        Assert.ThrowsAny<Exception>(() => sample.Read());
+        var error = Assert.Throws<InvalidDataException>(() => sample.Read());
+        Assert.StartsWith($"Rejeu différent des partitions : {contract},", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 2)]
+    public void RejectsDuplicateOrReversedTimesBeforeCheckingPartitions(bool duplicate, int line)
+    {
+        using var sample = new Sample();
+        var rows = File.ReadAllLines(sample.Replay).ToList();
+        if (duplicate) rows.Insert(2, rows[1]);
+        else rows[1] = rows[1].Replace("00:00:00", "23:59:00");
+        File.WriteAllLines(sample.Replay, rows);
+        var error = Assert.Throws<FormatException>(() => sample.Read());
+        Assert.Contains($"hors ordre ligne {line}.", error.Message);
     }
 
     [Fact]
@@ -98,9 +114,7 @@ public sealed class EsOhlcvProvenanceTests
         var first = sample.Sessions[0];
         var sessions = new[] { first with { Breaks = [new EsReplayBreak(first.OpenUtc.AddMinutes(1), first.CloseUtc)] }, sample.Sessions[1] };
         Assert.Throws<InvalidDataException>(() => sample.Read(sessions: sessions));
-        var rows = File.ReadAllLines(sample.Replay).ToList();
-        rows.RemoveAt(2);
-        File.WriteAllLines(sample.Replay, rows);
+        sample.RemoveSecondReplayBar();
         Assert.Throws<InvalidDataException>(() => sample.Read(sessions: sessions));
     }
 
@@ -110,9 +124,7 @@ public sealed class EsOhlcvProvenanceTests
         using var sample = new Sample();
         var first = sample.Sessions[0];
         var sessions = new[] { first with { CloseUtc = first.OpenUtc.AddMinutes(1) }, sample.Sessions[1] };
-        var rows = File.ReadAllLines(sample.Replay).ToList();
-        rows.RemoveAt(2);
-        File.WriteAllLines(sample.Replay, rows);
+        sample.RemoveSecondReplayBar();
         Assert.Throws<InvalidDataException>(() => sample.Read(sessions: sessions));
     }
 
@@ -125,6 +137,13 @@ public sealed class EsOhlcvProvenanceTests
         public string NormalizedRoot => Path.Combine(_root, "normalized");
         public string Replay => Path.Combine(_root, "replay.csv");
         public EsReplaySession[] Sessions { get; }
+
+        public void RemoveSecondReplayBar()
+        {
+            var rows = File.ReadAllLines(Replay).ToList();
+            rows.RemoveAt(2);
+            File.WriteAllLines(Replay, rows);
+        }
         public EsOhlcvContractSegment[] Segments { get; }
         public EsStatusEvidenceManifest Status { get; }
 

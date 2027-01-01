@@ -1,0 +1,12 @@
+{
+  "version": "qf.definition.v1",
+  "strategy": "ORB",
+  "mode": "Backtest",
+  "stage": "Synthetic",
+  "protocol": "docs/protocoles/orb/protocole-orb-grille-v1.md",
+  "config": "configs/orb/strategyProfiles/orb-v1.json",
+  "inputs": {
+    "options": "configs/examples/orb/backtest-demo.json",
+    "data": "configs/examples/orb/history-demo.csv"
+  }
+}
