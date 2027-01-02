@@ -97,13 +97,11 @@ Vérifier les hypothèses des études avant de les transposer à d’autres pér
 | Appel depuis PowerShell | Usage et précautions |
 |---|---|
 | [Fetch-2023.ps1](../../tools/acquisition/Fetch-2023.ps1) avec `-VerifyOnly` | Vérifie le cache sans écriture ni réseau. `-Offline` répare les paires provisoires dans `data/raw/alpaca/sip/2023/` et signale les mois manquants sans téléchargement. Les fichiers à la racine de `data/` sont ignorés. Sans ces options, le script peut télécharger les éléments manquants. Filtres `-Symbols` et `-Months` |
-| [Replay-2023.ps1](../../tools/studies/Replay-2023.ps1) avec `-Name <nom>` | Raccourci de compatibilité pour le mode Replay2023. Rapport et manifeste natif dans results/. Les paramètres personnalisés `-Universe` ou `-Options` conservent une définition à côté. Les anciens manifestes simplifiés ne sont pas convertis automatiquement |
-| [Study-2023.ps1](../../tools/studies/Study-2023.ps1) avec `-Name <nom>` | Étude ORB des 35 scénarios et restitution JSON et HTML |
-| [Compare-2023.ps1](../../tools/studies/Compare-2023.ps1) avec `-Name <nom> [-Plans <fichier>]` | Comparaison des familles avec témoin de référence. Utilise le même [gabarit](../study-template.html) que Study |
 | [Measure-Costs.ps1](../../tools/studies/Measure-Costs.ps1) avec `-Report <rapport> [-OutputPath <neuf.json>]` | Analyse des coûts sur transactions ORB acheteuses sous les hypothèses du rapport |
 | `dotnet run --project integrations/HoursStudy -- results/<neuf>.json` | [Étude des horaires](../../integrations/HoursStudy/Program.cs). Destination facultative, défaut hours-2023.json dans results/ |
 | `dotnet run --project integrations/ShortStudy -- results/<neuf>.json` | [Étude vendeuse](../../integrations/ShortStudy/Program.cs). Destination facultative, défaut short-2023.json dans results/ |
-| [Get-DatabentoQuote.ps1](../../tools/acquisition/Get-DatabentoQuote.ps1) | Exemple de devis réseau ESH3 sur une fenêtre fixe de janvier 2023. Nécessite DATABENTO_API_KEY |
 | [LeanProof/Run.ps1](../../integrations/LeanProof/Run.ps1) et [LeanStopProof/Run.ps1](../../integrations/LeanStopProof/Run.ps1) | [Sondes LEAN](lean.md) avec deux scénarios distincts. Téléchargement possible des métadonnées manquantes, validation des empreintes avant publication |
+
+Pour rejouer ORB 2023, utiliser `experiment-run configs/orb/experimentDefinitions/experiment-replay-2023.json --manifest <nouveau.json>`. Le rapport est envoyé sur la sortie standard. Une campagne peut également utiliser cette définition dans un plan JSONL. Pour modifier les options ou l’univers, créer une définition et les configurations adaptées avant exécution.
 
 Les aides [StudyOutputs.ps1](../../tools/sharedScripts/StudyOutputs.ps1) et [LeanChecks.ps1](../../integrations/LeanChecks.ps1) sont chargées par les scripts. Les utilitaires ponctuels de `tools/local/` sont privés et conservés en l’état. Leurs anciens chemins doivent être revus avant toute utilisation.

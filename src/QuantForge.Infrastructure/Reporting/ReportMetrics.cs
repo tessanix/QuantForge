@@ -84,7 +84,7 @@ public sealed record ReportMetrics(
     private static ReportMetrics[] ReadStudy(JsonElement report)
     {
         if (report.GetArrayLength() == 0) throw new InvalidDataException("Étude vide.");
-        // AnnualStudy émet la référence en premier. Plusieurs sorties ont un nom identique
+        // AnnualEquityStudy émet la référence en premier. Plusieurs sorties ont un nom identique
         // et ne se distinguent que par le glissement ou la règle d'exécution du stop.
         var baseline = report[0].GetProperty("scenario");
         return report.EnumerateArray().Select(row =>

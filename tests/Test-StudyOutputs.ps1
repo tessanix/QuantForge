@@ -21,32 +21,32 @@ $folder = Join-Path $temp "quantforge-outputs-$([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 Push-Location $root
 try {
-    $base = Join-Path $folder 'annual'
-    Publish-AnnualStudy $base '[{"name":"</script>"}]'
-    if ((Get-Content -LiteralPath "$base.html" -Raw).Contains('/*DATA*/[]') -or
-        !(Get-Content -LiteralPath "$base.html" -Raw).Contains('\u003c/script>')) {
-        throw 'Substitution HTML incorrecte.'
-    }
-    Assert-StudyRefused { Publish-AnnualStudy $base '[]' } 'Destination déjà occupée*'
-    $before = (Get-FileHash -LiteralPath "$base.json").Hash
-    try { Write-NewStudyText "$base.json" 'autre' }
+    $base = Join-Path $folder 'exclusive.json'
+    Write-NewStudyText $base 'premier'
+    $before = (Get-FileHash -LiteralPath $base).Hash
+    try { Write-NewStudyText $base 'autre' }
     catch [IO.IOException] { }
-    if ($before -ne (Get-FileHash -LiteralPath "$base.json").Hash) { throw 'Le fichier a été remplacé.' }
+    if ($before -ne (Get-FileHash -LiteralPath $base).Hash) { throw 'Le fichier a été remplacé.' }
 
     $replay = Join-Path $folder 'synthetic'
-    Publish-StudyReplay $app 'configs/examples/orb/experiment-orb-demo.json' $replay
+    $info = [Diagnostics.ProcessStartInfo]::new('dotnet')
+    $info.WorkingDirectory = $root
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    foreach ($arg in @($app, 'experiment-run', 'configs/examples/orb/experiment-orb-demo.json', '--manifest', "$replay.manifest.json")) {
+        $info.ArgumentList.Add($arg)
+    }
+    $process = [Diagnostics.Process]::Start($info)
+    $stream = [IO.File]::Open("$replay.json", 'CreateNew', 'Write', 'None')
+    try {
+        $process.StandardOutput.BaseStream.CopyTo($stream)
+        $process.WaitForExit()
+        if ($process.ExitCode) { throw 'Expérience synthétique refusée.' }
+    } finally { $stream.Dispose(); $process.Dispose() }
     $import = dotnet $app campaign-import $folder (Join-Path $folder 'campaign') Synthetic
     if ($LASTEXITCODE -or ($import -join [Environment]::NewLine | ConvertFrom-Json).complete -ne 1) {
         throw 'Le manifeste ne permet pas de réimporter le rapport synthétique.'
     }
-    $definition = 'configs/examples/orb/experiment-orb-demo.json'
-    $metrics = (Get-Content -LiteralPath "$replay.json" -Raw | ConvertFrom-Json).metrics
-    Assert-StudyReference $app $metrics $definition
-    $metrics.netUsd += 1
-    Assert-StudyRefused { Assert-StudyReference $app $metrics $definition } 'Divergence avec le témoin*'
-    $metrics.netUsd -= 1
-    $metrics.tradeCount += 1
-    Assert-StudyRefused { Assert-StudyReference $app $metrics $definition } 'Divergence avec le témoin*'
     $costs = Join-Path $folder 'costs.json'
     & ./tools/studies/Measure-Costs.ps1 -Report "$replay.json" -OutputPath $costs | Out-Null
     Assert-StudyRefused { & ./tools/studies/Measure-Costs.ps1 -Report "$replay.json" -OutputPath $costs } 'Destination déjà occupée*'

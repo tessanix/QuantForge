@@ -18,7 +18,7 @@ Databento précise que ts_event est le début de l’intervalle et que la minute
 
 ## Coût et droits
 
-tools/acquisition/Get-DatabentoQuote.ps1 demande uniquement metadata.get_cost pour le périmètre ci-dessus. Il lit DATABENTO_API_KEY depuis la variable de processus ou utilisateur et ne la journalise pas. La requête de métadonnées est annoncée gratuite par le fournisseur. Les bornes sont alignées sur dix minutes. Voir https://databento.com/docs/api-historical/basics/metered-pricing et https://databento.com/docs/api-historical.
+Pour cette acquisition historique, un devis a été demandé avec la méthode Databento `metadata.get_cost` sur le périmètre ci-dessus. Le montant observé figure plus bas.
 
 Le téléchargement historique peut être facturé et les requêtes répétées peuvent entraîner de nouveaux coûts. L’offre de crédit annoncée n’établit ni l’éligibilité du compte ni le coût effectif. Les droits dépendent du jeu et de l’éditeur, notamment pour la conservation et le partage. Vérifier les conditions applicables dans le compte avant acquisition et publication. Voir https://databento.com/pricing/.
 

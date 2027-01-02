@@ -4,7 +4,7 @@
 
 ## Point de reprise
 
-Parcours Julia → QuantForge. Partir de la [définition ICT](../../configs/ict/experimentDefinitions/experiment-ict-esh3.json). Suivre [IctEntry](../../src/QuantForge.Core/Strategies/IctEntry.cs) → [IctReplayEngine](../../src/QuantForge.Backtesting/IctReplayEngine.cs) → [IctFuturesBroker](../../src/QuantForge.Backtesting/IctFuturesBroker.cs). Repérer qui décide de la taille et à quel moment le prix devient disponible. Comparer les règles de réservation avec [Ichimoku](../recherche/ichimoku.md). Compréhension à vérifier avant de poursuivre les variantes.
+Parcours Julia → QuantForge. Partir de la [définition ICT](../../configs/ict/experimentDefinitions/experiment-ict-esh3.json). Suivre [IctEntry](../../src/QuantForge.Core/Strategies/Ict/IctEntry.cs) → [IctReplayEngine](../../src/QuantForge.Backtesting/Futures/Ict/IctReplayEngine.cs) → [IctFuturesBroker](../../src/QuantForge.Backtesting/Futures/Ict/IctFuturesBroker.cs). Repérer qui décide de la taille et à quel moment le prix devient disponible. Comparer les règles de réservation avec [Ichimoku](../recherche/ichimoku.md). Compréhension à vérifier avant de poursuivre les variantes.
 
 ## Points antérieurs
 
